@@ -13,6 +13,11 @@ const router = createRouter({
           path: '',
           name: 'home',
           component: HomeView
+        },
+        {
+          path: 'demo/assignments',
+          name: 'demo-assignments',
+          component: () => import('@/views/AssignmentDemoView.vue')
         }
       ]
     }
