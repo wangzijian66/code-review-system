@@ -3,7 +3,8 @@ import RoleLayout from '@/layouts/RoleLayout.vue'
 
 const menuItems = [
   { path: '/teacher/dashboard', label: '首页', hint: '工作台' },
-  { path: '/teacher/courses', label: '课程与班级', disabled: true, hint: '步骤 4' },
+  { path: '/teacher/courses', label: '课程管理', hint: '步骤 4' },
+  { path: '/teacher/classes', label: '班级管理', hint: '步骤 4' },
   { path: '/teacher/assignments', label: '作业管理', disabled: true, hint: '步骤 5' },
   { path: '/teacher/reviews', label: '复核队列', disabled: true, hint: '步骤 8' },
   { path: '/teacher/grades', label: '成绩管理', disabled: true, hint: '步骤 8' }
@@ -15,3 +16,4 @@ const menuItems = [
     <RouterView />
   </RoleLayout>
 </template>
+

@@ -46,6 +46,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/v1/auth/login", "/api/v1/health").permitAll()
                         .requestMatchers("/api/v1/demo/**").hasRole("TEACHER")
+                        .requestMatchers("/api/v1/courses", "/api/v1/courses/**",
+                                        "/api/v1/classes", "/api/v1/classes/**",
+                                        "/api/v1/students", "/api/v1/students/**")
+                        .hasRole("TEACHER")
                         .anyRequest().authenticated())
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(authenticationEntryPoint)
@@ -67,3 +71,5 @@ public class SecurityConfig {
         return new ProviderManager(provider);
     }
 }
+
+

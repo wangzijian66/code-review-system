@@ -34,8 +34,8 @@ const user = computed(() => userStore.user || {})
 
       <el-card shadow="never" class="status-card">
         <div class="status-label">当前进度</div>
-        <div class="status-value">步骤 3</div>
-        <div class="status-note">登录认证与角色权限</div>
+        <div class="status-value">步骤 4</div>
+        <div class="status-note">课程与班级管理</div>
       </el-card>
     </div>
 
@@ -48,16 +48,16 @@ const user = computed(() => userStore.user || {})
       </template>
       <div class="next-list">
         <div class="next-item">
-          <span>课程与班级管理</span>
-          <small>步骤 4</small>
-        </div>
-        <div class="next-item">
           <span>作业、评分点与测试用例</span>
           <small>步骤 5</small>
         </div>
         <div class="next-item">
-          <span>提交判题、AI 评阅与复核</span>
-          <small>步骤 6 - 8</small>
+          <span>提交判题与 Docker 判题</span>
+          <small>步骤 6</small>
+        </div>
+        <div class="next-item">
+          <span>AI 评阅、复核与成绩</span>
+          <small>步骤 7 - 8</small>
         </div>
       </div>
     </el-card>
@@ -173,3 +173,4 @@ h1 {
   }
 }
 </style>
+

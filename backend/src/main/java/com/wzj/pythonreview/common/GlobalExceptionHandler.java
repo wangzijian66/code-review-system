@@ -3,6 +3,7 @@ package com.wzj.pythonreview.common;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -23,6 +24,19 @@ public class GlobalExceptionHandler {
                 .body(Result.error(ResultCode.PARAM_ERROR.getCode(), message));
     }
 
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<Result<Void>> handleBusinessException(BusinessException exception) {
+        return ResponseEntity.status(exception.getStatus())
+                .body(Result.error(exception.getCode(), exception.getMessage()));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Result<Void>> handleDataIntegrityViolation(DataIntegrityViolationException exception) {
+        log.warn("Data integrity violation: {}", exception.getMostSpecificCause().getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Result.error(ResultCode.CONFLICT.getCode(), "数据冲突，请检查编码是否重复或存在关联数据"));
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Result<Void>> handleUnreadableMessage(HttpMessageNotReadableException exception) {
         log.debug("Request body is unreadable", exception);
@@ -37,3 +51,4 @@ public class GlobalExceptionHandler {
                 .body(Result.error(ResultCode.INTERNAL_ERROR));
     }
 }
+

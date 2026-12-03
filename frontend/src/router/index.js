@@ -39,6 +39,18 @@ const router = createRouter({
           name: 'teacher-dashboard',
           component: () => import('@/views/teacher/TeacherDashboardView.vue'),
           meta: { title: '教师首页', roles: ['TEACHER'] }
+        },
+        {
+          path: 'courses',
+          name: 'teacher-courses',
+          component: () => import('@/views/teacher/TeacherCoursesView.vue'),
+          meta: { title: '课程管理', roles: ['TEACHER'] }
+        },
+        {
+          path: 'classes',
+          name: 'teacher-classes',
+          component: () => import('@/views/teacher/TeacherClassesView.vue'),
+          meta: { title: '班级管理', roles: ['TEACHER'] }
         }
       ]
     },
@@ -131,3 +143,4 @@ router.beforeEach(async (to) => {
 })
 
 export default router
+
