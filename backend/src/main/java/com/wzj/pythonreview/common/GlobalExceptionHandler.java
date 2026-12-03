@@ -9,6 +9,8 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 @Slf4j
 @RestControllerAdvice
@@ -42,6 +44,18 @@ public class GlobalExceptionHandler {
         log.debug("Request body is unreadable", exception);
         return ResponseEntity.badRequest()
                 .body(Result.error(ResultCode.PARAM_ERROR));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Result<Void>> handleMaxUploadSize(MaxUploadSizeExceededException exception) {
+        return ResponseEntity.badRequest()
+                .body(Result.error(ResultCode.PARAM_ERROR.getCode(), "文件大小不能超过 1 MB"));
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<Result<Void>> handleMissingPart(MissingServletRequestPartException exception) {
+        return ResponseEntity.badRequest()
+                .body(Result.error(ResultCode.PARAM_ERROR.getCode(), "缺少上传文件"));
     }
 
     @ExceptionHandler(Exception.class)

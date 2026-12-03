@@ -570,25 +570,27 @@
   "testCaseId": 1,
   "testCaseName": "用例1-正常输入",
   "status": "PASSED",
+  "inputData": "1 2\n",
   "expectedOutput": "120\n",
   "actualOutput": "120\n",
   "errorMessage": null,
   "timeMs": 35,
   "memoryKb": 9216,
-  "hidden": false
+  "hidden": false,
+  "score": 15.0
 }
 ```
 
 学生视角：
 
-- `hidden = true` 时，`expectedOutput`、`actualOutput`、`inputData` 返回 null，仅返回 `status` 和 `score`。
+- `hidden = true` 时，`inputData`、`expectedOutput`、`actualOutput`、`errorMessage`、`timeMs`、`memoryKb` 返回 null，仅返回 `status`、`hidden` 和 `score`。
 
 教师视角：返回全部字段。
 
 ### 8.4 判题规则
 
 - 逐条测试用例启动容器，stdin 写入 `inputData`，捕获 stdout/stderr。
-- stdout 去除首尾空白后与 `expectedOutput` 比较；具体比较策略在步骤 6 固定并记录。
+- `stdout` 与 `expectedOutput` 分别去除首尾空白后比较；不忽略内部空白和换行。
 - 超时：单用例 5 秒。
 - 功能分 = 通过用例的 `score` 之和，不超过功能类评分点总分。
 

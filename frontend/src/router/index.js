@@ -86,6 +86,12 @@ const router = createRouter({
           name: 'StudentAssignmentDetail',
           component: () => import('@/views/student/StudentAssignmentDetailView.vue'),
           meta: { title: '作业详情', roles: ['STUDENT'] }
+        },
+        {
+          path: 'submissions',
+          name: 'StudentSubmissions',
+          component: () => import('@/views/student/StudentSubmissionsView.vue'),
+          meta: { title: '我的提交', roles: ['STUDENT'] }
         }
       ]
     },

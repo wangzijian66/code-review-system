@@ -1,20 +1,56 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { fetchStudentAssignment } from '@/api/assignment'
+import {
+  createSubmissionFile,
+  createSubmissionJson,
+  fetchSubmission,
+  fetchSubmissionResults,
+  fetchSubmissionStatus
+} from '@/api/submission'
 
 const route = useRoute()
 const router = useRouter()
+
+const MAX_SOURCE_BYTES = 1024 * 1024
+const POLL_INTERVAL_MS = 2000
+const POLL_TIMEOUT_MS = 2 * 60 * 1000
 
 const loading = ref(false)
 const detail = ref(null)
 const now = ref(Date.now())
 let timer = null
 
+const sourceCode = ref('')
+const selectedFile = ref(null)
+const fileList = ref([])
+const submitting = ref(false)
+
+const activeSubmissionId = ref(null)
+const activeSubmission = ref(null)
+const activeStatus = ref(null)
+const results = ref([])
+const resultLoading = ref(false)
+const polling = ref(false)
+let pollTimer = null
+let pollDeadline = 0
+
 const rubrics = computed(() => detail.value?.rubrics || [])
 const sampleTestCases = computed(() => detail.value?.sampleTestCases || [])
 const submissions = computed(() => detail.value?.mySubmissions || [])
+const canSubmit = computed(() => Boolean(detail.value?.canSubmit))
+const hasActiveSubmission = computed(() => activeSubmissionId.value !== null)
+const activeScore = computed(
+  () => activeStatus.value?.functionalScore ?? activeSubmission.value?.functionalScore ?? null
+)
+const passedCount = computed(
+  () => results.value.filter((item) => item.status === 'PASSED').length
+)
+const activeAttemptNo = computed(
+  () => activeSubmission.value?.attemptNo ?? findAttemptNo(activeSubmissionId.value)
+)
 
 const statusLabel = computed(() => (detail.value?.status === 'CLOSED' ? '已截止' : '进行中'))
 const statusType = computed(() => (detail.value?.status === 'CLOSED' ? 'warning' : 'success'))
@@ -37,6 +73,20 @@ const submissionStatusTypes = {
   RUNNING: 'primary',
   SUCCESS: 'success',
   FAILED: 'danger'
+}
+
+const resultStatusLabels = {
+  PASSED: '通过',
+  FAILED: '输出错误',
+  TIMEOUT: '超时',
+  ERROR: '运行异常'
+}
+
+const resultStatusTypes = {
+  PASSED: 'success',
+  FAILED: 'danger',
+  TIMEOUT: 'warning',
+  ERROR: 'danger'
 }
 
 function parseDate(value) {
@@ -70,11 +120,35 @@ function typeLabel(value) {
   return typeLabels[value] || value || '-'
 }
 
-async function loadDetail() {
+function findAttemptNo(submissionId) {
+  return submissions.value.find((item) => Number(item.id) === Number(submissionId))?.attemptNo ?? null
+}
+
+function syncSubmissionQuery(submissionId) {
+  router.replace({
+    query: {
+      ...route.query,
+      submissionId: String(submissionId)
+    }
+  })
+}
+
+function stopPolling() {
+  polling.value = false
+  if (pollTimer) {
+    window.clearTimeout(pollTimer)
+    pollTimer = null
+  }
+}
+
+async function loadDetail({ openQuery = false } = {}) {
   loading.value = true
   try {
     const response = await fetchStudentAssignment(route.params.id)
     detail.value = response.data || null
+    if (openQuery && route.query.submissionId) {
+      await openSubmission(route.query.submissionId, { syncQuery: false })
+    }
   } catch (error) {
     detail.value = null
     ElMessage.error(error.message || '加载作业详情失败')
@@ -83,21 +157,211 @@ async function loadDetail() {
   }
 }
 
+async function handleFileChange(uploadFile) {
+  const raw = uploadFile?.raw
+  if (!raw) return
+  const lowerName = raw.name.toLowerCase()
+  if (!lowerName.endsWith('.py')) {
+    ElMessage.error('仅支持 .py 文件')
+    fileList.value = []
+    selectedFile.value = null
+    return
+  }
+  if (raw.size > MAX_SOURCE_BYTES) {
+    ElMessage.error('源码不能超过 1 MB')
+    fileList.value = []
+    selectedFile.value = null
+    return
+  }
+  try {
+    sourceCode.value = await raw.text()
+    selectedFile.value = raw
+    ElMessage.success(`已读取 ${raw.name}`)
+  } catch (error) {
+    ElMessage.error('读取文件失败')
+    fileList.value = []
+    selectedFile.value = null
+  }
+}
+
+function handleFileRemove() {
+  selectedFile.value = null
+}
+
+function handleFileExceed() {
+  ElMessage.warning('一次只能上传一个文件，请先移除已选文件')
+}
+
+async function submitCode() {
+  if (!canSubmit.value) {
+    ElMessage.warning('作业已截止，无法提交')
+    return
+  }
+  if (!sourceCode.value.trim()) {
+    ElMessage.warning('请先输入或上传 Python 源码')
+    return
+  }
+  submitting.value = true
+  try {
+    const assignmentId = Number(route.params.id)
+    const response = selectedFile.value
+      ? await createSubmissionFile(assignmentId, selectedFile.value)
+      : await createSubmissionJson({
+          assignmentId,
+          fileName: 'main.py',
+          sourceCode: sourceCode.value
+        })
+    const data = response.data || {}
+    ElMessage.success('提交成功，正在判题')
+    await openSubmission(data.submissionId)
+    await loadDetail()
+  } catch (error) {
+    ElMessage.error(error.message || '提交失败')
+  } finally {
+    submitting.value = false
+  }
+}
+
+async function openSubmission(submissionId, { syncQuery = true } = {}) {
+  if (!submissionId) return
+  stopPolling()
+  activeSubmissionId.value = Number(submissionId)
+  activeSubmission.value = null
+  activeStatus.value = null
+  results.value = []
+  resultLoading.value = true
+  if (syncQuery) {
+    syncSubmissionQuery(submissionId)
+  }
+  try {
+    const [submissionResponse, statusResponse] = await Promise.all([
+      fetchSubmission(submissionId),
+      fetchSubmissionStatus(submissionId)
+    ])
+    const submission = submissionResponse.data
+    if (submission && Number(submission.assignmentId) !== Number(route.params.id)) {
+      ElMessage.error('该提交记录不属于当前作业')
+      clearActiveSubmission()
+      return
+    }
+    activeSubmission.value = submission
+    activeStatus.value = statusResponse.data
+    if (['SUCCESS', 'FAILED'].includes(activeStatus.value?.status)) {
+      await loadResults(submissionId)
+    } else {
+      startPolling(submissionId)
+    }
+  } catch (error) {
+    ElMessage.error(error.message || '加载提交结果失败')
+  } finally {
+    resultLoading.value = false
+  }
+}
+
+async function loadResults(submissionId) {
+  try {
+    const response = await fetchSubmissionResults(submissionId)
+    results.value = response.data || []
+  } catch (error) {
+    results.value = []
+    ElMessage.error(error.message || '加载测试用例结果失败')
+  }
+}
+
+async function refreshActiveSubmission(submissionId) {
+  try {
+    const response = await fetchSubmission(submissionId)
+    activeSubmission.value = response.data || null
+  } catch (error) {
+    // The status and case results are already available; detail refresh is best effort.
+  }
+}
+
+function startPolling(submissionId) {
+  stopPolling()
+  polling.value = true
+  pollDeadline = Date.now() + POLL_TIMEOUT_MS
+  let failures = 0
+
+  const tick = async () => {
+    try {
+      const response = await fetchSubmissionStatus(submissionId)
+      activeStatus.value = response.data
+      failures = 0
+      const status = activeStatus.value?.status
+      if (status === 'SUCCESS' || status === 'FAILED') {
+        stopPolling()
+        await Promise.all([loadResults(submissionId), refreshActiveSubmission(submissionId)])
+        await loadDetail()
+        if (status === 'SUCCESS') {
+          ElMessage.success('判题完成')
+        } else {
+          ElMessage.error('判题失败，请联系教师查看判题环境')
+        }
+        return
+      }
+      if (Date.now() >= pollDeadline) {
+        stopPolling()
+        ElMessage.warning('判题时间较长，请稍后在“我的提交”中查看结果')
+        return
+      }
+      pollTimer = window.setTimeout(tick, POLL_INTERVAL_MS)
+    } catch (error) {
+      failures += 1
+      if (failures >= 3) {
+        stopPolling()
+        ElMessage.error(error.message || '查询判题状态失败')
+        return
+      }
+      pollTimer = window.setTimeout(tick, POLL_INTERVAL_MS)
+    }
+  }
+
+  tick()
+}
+
+function clearActiveSubmission() {
+  stopPolling()
+  activeSubmissionId.value = null
+  activeSubmission.value = null
+  activeStatus.value = null
+  results.value = []
+  const query = { ...route.query }
+  delete query.submissionId
+  router.replace({ query })
+}
+
+function viewSubmission(row) {
+  openSubmission(row.id)
+}
+
 function goBack() {
   router.push('/student/assignments')
 }
 
 onMounted(() => {
-  loadDetail()
+  loadDetail({ openQuery: true })
   timer = window.setInterval(() => {
     now.value = Date.now()
   }, 1000)
 })
 
+watch(
+  () => route.params.id,
+  () => {
+    clearActiveSubmission()
+    sourceCode.value = ''
+    fileList.value = []
+    selectedFile.value = null
+    loadDetail({ openQuery: true })
+  }
+)
+
 onBeforeUnmount(() => {
   if (timer) {
     window.clearInterval(timer)
   }
+  stopPolling()
 })
 </script>
 
@@ -148,7 +412,7 @@ onBeforeUnmount(() => {
         <template #header>
           <div class="card-header">
             <span>题目描述</span>
-            <el-tag v-if="detail.canSubmit" type="success" effect="plain" size="small">可提交</el-tag>
+            <el-tag v-if="canSubmit" type="success" effect="plain" size="small">可提交</el-tag>
             <el-tag v-else type="warning" effect="plain" size="small">已截止</el-tag>
           </div>
         </template>
@@ -158,23 +422,154 @@ onBeforeUnmount(() => {
       <el-card shadow="never" class="content-card">
         <template #header>
           <div class="card-header">
-            <span>评分点</span>
-            <span class="card-hint">共 {{ rubrics.length }} 项</span>
+            <span>提交代码</span>
+            <span class="card-hint">支持粘贴源码或上传 .py 文件，大小不超过 1 MB</span>
           </div>
         </template>
-        <el-table :data="rubrics" border empty-text="暂无评分点">
-          <el-table-column prop="name" label="名称" min-width="150" />
-          <el-table-column prop="description" label="说明" min-width="220" show-overflow-tooltip />
-          <el-table-column label="类型" width="120">
-            <template #default="{ row }">{{ typeLabel(row.type) }}</template>
-          </el-table-column>
-          <el-table-column label="分值" width="100" align="center">
-            <template #default="{ row }">{{ formatScore(row.score) }}</template>
-          </el-table-column>
-          <el-table-column label="权重" width="100" align="center">
-            <template #default="{ row }">{{ row.weight }}</template>
-          </el-table-column>
-        </el-table>
+        <el-alert
+          v-if="!canSubmit"
+          class="submit-alert"
+          type="warning"
+          :closable="false"
+          show-icon
+          title="作业已截止，不能再提交新代码。"
+        />
+        <el-input
+          v-model="sourceCode"
+          class="code-editor"
+          type="textarea"
+          :rows="14"
+          :disabled="!canSubmit"
+          resize="vertical"
+          spellcheck="false"
+          placeholder="在此粘贴 Python 源码，例如：&#10;a, b = map(int, input().split())&#10;print(a + b)"
+        />
+        <div class="submit-toolbar">
+          <div class="upload-area">
+            <el-upload
+              v-model:file-list="fileList"
+              :auto-upload="false"
+              :limit="1"
+              accept=".py"
+              :disabled="!canSubmit"
+              :on-change="handleFileChange"
+              :on-remove="handleFileRemove"
+              :on-exceed="handleFileExceed"
+            >
+              <el-button :disabled="!canSubmit">选择 .py 文件</el-button>
+            </el-upload>
+            <span class="upload-hint">
+              {{ selectedFile ? `将提交文件：${selectedFile.name}` : '未选择文件时提交编辑区源码' }}
+            </span>
+          </div>
+          <el-button
+            type="primary"
+            :loading="submitting"
+            :disabled="!canSubmit || polling"
+            @click="submitCode"
+          >
+            {{ polling ? '判题中…' : '提交判题' }}
+          </el-button>
+        </div>
+      </el-card>
+
+      <el-card v-if="hasActiveSubmission" shadow="never" class="content-card">
+        <template #header>
+          <div class="card-header">
+            <span>
+              判题结果
+              <span v-if="activeAttemptNo" class="attempt-text">· 第 {{ activeAttemptNo }} 次提交</span>
+            </span>
+            <el-tag
+              v-if="activeStatus"
+              :type="submissionStatusTypes[activeStatus.status] || 'info'"
+              effect="light"
+            >
+              {{ submissionStatusLabels[activeStatus.status] || activeStatus.status }}
+            </el-tag>
+          </div>
+        </template>
+
+        <div v-loading="resultLoading" class="result-summary">
+          <div class="result-metric">
+            <span class="summary-label">功能分</span>
+            <strong>{{ formatScore(activeScore) }}</strong>
+          </div>
+          <div class="result-metric">
+            <span class="summary-label">通过用例</span>
+            <strong>{{ passedCount }} / {{ results.length }}</strong>
+          </div>
+          <div class="result-metric result-message">
+            <span class="summary-label">判题信息</span>
+            <strong>{{ activeStatus?.progressMessage || '-' }}</strong>
+          </div>
+        </div>
+
+        <el-alert
+          v-if="polling"
+          class="result-alert"
+          type="info"
+          :closable="false"
+          show-icon
+          :title="activeStatus?.progressMessage || '正在判题，请稍候…'"
+        />
+
+        <el-empty
+          v-if="!resultLoading && results.length === 0 && !polling"
+          description="暂无测试用例结果"
+        />
+        <div v-else class="result-list">
+          <div
+            v-for="(item, index) in results"
+            :key="`${item.testCaseId}-${index}`"
+            class="result-item"
+          >
+            <div class="result-head">
+              <div class="result-title">
+                <strong>{{ item.testCaseName || `测试用例 ${index + 1}` }}</strong>
+                <el-tag v-if="item.hidden" type="info" effect="plain" size="small">隐藏用例</el-tag>
+              </div>
+              <div class="result-badges">
+                <span class="case-score">{{ formatScore(item.score) }} 分</span>
+                <el-tag :type="resultStatusTypes[item.status] || 'info'" effect="light">
+                  {{ resultStatusLabels[item.status] || item.status }}
+                </el-tag>
+              </div>
+            </div>
+
+            <p v-if="item.hidden" class="hidden-note">
+              隐藏用例仅显示通过/失败与得分，不展示输入、期望输出和实际输出。
+            </p>
+            <template v-else>
+              <div class="case-grid">
+                <div>
+                  <span class="case-label">输入</span>
+                  <pre>{{ item.inputData || '（空）' }}</pre>
+                </div>
+                <div>
+                  <span class="case-label">期望输出</span>
+                  <pre>{{ item.expectedOutput || '（空）' }}</pre>
+                </div>
+                <div>
+                  <span class="case-label">实际输出</span>
+                  <pre>{{ item.actualOutput ?? '（无输出）' }}</pre>
+                </div>
+                <div>
+                  <span class="case-label">耗时</span>
+                  <pre>{{ item.timeMs === null || item.timeMs === undefined ? '-' : `${item.timeMs} ms` }}</pre>
+                </div>
+              </div>
+              <el-alert
+                v-if="item.errorMessage"
+                class="case-error"
+                type="error"
+                :closable="false"
+                show-icon
+                :title="item.errorMessage"
+              />
+            </template>
+          </div>
+        </div>
       </el-card>
 
       <el-card shadow="never" class="content-card">
@@ -222,14 +617,19 @@ onBeforeUnmount(() => {
             </template>
           </el-table-column>
           <el-table-column prop="submittedAt" label="提交时间" min-width="180" />
+          <el-table-column label="操作" width="130" align="center">
+            <template #default="{ row }">
+              <el-button
+                link
+                type="primary"
+                :loading="activeSubmissionId === row.id && resultLoading"
+                @click="viewSubmission(row)"
+              >
+                查看结果
+              </el-button>
+            </template>
+          </el-table-column>
         </el-table>
-        <el-alert
-          class="step-note"
-          type="info"
-          :closable="false"
-          show-icon
-          title="代码提交与自动判题将在步骤 6 接入，本步骤先完成作业查看。"
-        />
       </el-card>
     </template>
 
@@ -326,6 +726,121 @@ h1 {
   white-space: pre-wrap;
 }
 
+.submit-alert {
+  margin-bottom: 14px;
+}
+
+.code-editor :deep(.el-textarea__inner) {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #0f172a;
+  color: #d1fae5;
+  font-family: 'Cascadia Code', Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.65;
+  tab-size: 4;
+}
+
+.submit-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.upload-area {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.upload-hint {
+  overflow: hidden;
+  color: #94a3b8;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attempt-text {
+  color: #94a3b8;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.result-summary {
+  display: grid;
+  grid-template-columns: 120px 120px minmax(0, 1fr);
+  gap: 18px;
+  margin-bottom: 16px;
+}
+
+.result-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.result-metric strong {
+  color: #0f172a;
+  font-size: 16px;
+}
+
+.result-message strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.result-alert {
+  margin-bottom: 14px;
+}
+
+.result-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.result-item {
+  padding: 14px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.result-title,
+.result-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #0f172a;
+}
+
+.case-score {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.hidden-note {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.case-error {
+  margin-top: 12px;
+}
+
 .case-list {
   display: flex;
   flex-direction: column;
@@ -374,10 +889,6 @@ pre {
   white-space: pre-wrap;
 }
 
-.step-note {
-  margin-top: 16px;
-}
-
 @media (max-width: 900px) {
   .page-heading {
     align-items: flex-start;
@@ -386,6 +897,21 @@ pre {
 
   .summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .submit-toolbar,
+  .upload-area,
+  .result-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .result-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .result-message {
+    grid-column: 1 / -1;
   }
 
   .case-grid {
