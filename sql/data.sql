@@ -2,7 +2,7 @@
 -- 高校 Python 编程作业智能评阅系统
 -- 演示数据（MySQL 8.4，utf8mb4）
 -- 执行方式：mysql -u root -p python_review < sql/data.sql
--- 说明：密码为步骤 3 待回填占位，不能用于登录。
+-- 说明：演示账号密码均为 123456（BCrypt 存储）。
 -- ============================================================
 
 USE python_review;
@@ -16,8 +16,8 @@ INSERT INTO sys_role (id, code, name) VALUES
 -- 2. 教师（学生稍后插入，以满足班级外键顺序）
 INSERT INTO sys_user
 (id, username, password_hash, real_name, student_no, role_id, clazz_id, status) VALUES
-(1, 'teacher01', 'STEP3_BCRYPT_PLACEHOLDER', '张明', NULL, 1, NULL, 'ENABLED'),
-(2, 'teacher02', 'STEP3_BCRYPT_PLACEHOLDER', '李伟', NULL, 1, NULL, 'ENABLED');
+(1, 'teacher01', '$2a$10$TcXU5FkGPXWkWjaeGSFhL.2zkL.jipAggo4eDSQg3Co.KnT/N202y', '张明', NULL, 1, NULL, 'ENABLED'),
+(2, 'teacher02', '$2a$10$TcXU5FkGPXWkWjaeGSFhL.2zkL.jipAggo4eDSQg3Co.KnT/N202y', '李伟', NULL, 1, NULL, 'ENABLED');
 
 -- 3. 班级
 INSERT INTO clazz (id, code, name, grade, teacher_id) VALUES
@@ -27,16 +27,16 @@ INSERT INTO clazz (id, code, name, grade, teacher_id) VALUES
 -- 4. 学生（student01 ~ student10）
 INSERT INTO sys_user
 (id, username, password_hash, real_name, student_no, role_id, clazz_id, status) VALUES
-(3,  'student01', 'STEP3_BCRYPT_PLACEHOLDER', '王小明', '23001010201', 2, 1, 'ENABLED'),
-(4,  'student02', 'STEP3_BCRYPT_PLACEHOLDER', '李静',   '23001010202', 2, 1, 'ENABLED'),
-(5,  'student03', 'STEP3_BCRYPT_PLACEHOLDER', '赵磊',   '23001010203', 2, 1, 'ENABLED'),
-(6,  'student04', 'STEP3_BCRYPT_PLACEHOLDER', '陈晨',   '23001010204', 2, 1, 'ENABLED'),
-(7,  'student05', 'STEP3_BCRYPT_PLACEHOLDER', '刘洋',   '23001010205', 2, 1, 'ENABLED'),
-(8,  'student06', 'STEP3_BCRYPT_PLACEHOLDER', '孙悦',   '23001020201', 2, 2, 'ENABLED'),
-(9,  'student07', 'STEP3_BCRYPT_PLACEHOLDER', '周航',   '23001020202', 2, 2, 'ENABLED'),
-(10, 'student08', 'STEP3_BCRYPT_PLACEHOLDER', '吴敏',   '23001020203', 2, 2, 'ENABLED'),
-(11, 'student09', 'STEP3_BCRYPT_PLACEHOLDER', '郑凯',   '23001020204', 2, 2, 'ENABLED'),
-(12, 'student10', 'STEP3_BCRYPT_PLACEHOLDER', '冯雪',   '23001020205', 2, 2, 'ENABLED');
+(3,  'student01', '$2a$10$TcXU5FkGPXWkWjaeGSFhL.2zkL.jipAggo4eDSQg3Co.KnT/N202y', '王小明', '23001010201', 2, 1, 'ENABLED'),
+(4,  'student02', '$2a$10$TcXU5FkGPXWkWjaeGSFhL.2zkL.jipAggo4eDSQg3Co.KnT/N202y', '李静',   '23001010202', 2, 1, 'ENABLED'),
+(5,  'student03', '$2a$10$TcXU5FkGPXWkWjaeGSFhL.2zkL.jipAggo4eDSQg3Co.KnT/N202y', '赵磊',   '23001010203', 2, 1, 'ENABLED'),
+(6,  'student04', '$2a$10$TcXU5FkGPXWkWjaeGSFhL.2zkL.jipAggo4eDSQg3Co.KnT/N202y', '陈晨',   '23001010204', 2, 1, 'ENABLED'),
+(7,  'student05', '$2a$10$TcXU5FkGPXWkWjaeGSFhL.2zkL.jipAggo4eDSQg3Co.KnT/N202y', '刘洋',   '23001010205', 2, 1, 'ENABLED'),
+(8,  'student06', '$2a$10$TcXU5FkGPXWkWjaeGSFhL.2zkL.jipAggo4eDSQg3Co.KnT/N202y', '孙悦',   '23001020201', 2, 2, 'ENABLED'),
+(9,  'student07', '$2a$10$TcXU5FkGPXWkWjaeGSFhL.2zkL.jipAggo4eDSQg3Co.KnT/N202y', '周航',   '23001020202', 2, 2, 'ENABLED'),
+(10, 'student08', '$2a$10$TcXU5FkGPXWkWjaeGSFhL.2zkL.jipAggo4eDSQg3Co.KnT/N202y', '吴敏',   '23001020203', 2, 2, 'ENABLED'),
+(11, 'student09', '$2a$10$TcXU5FkGPXWkWjaeGSFhL.2zkL.jipAggo4eDSQg3Co.KnT/N202y', '郑凯',   '23001020204', 2, 2, 'ENABLED'),
+(12, 'student10', '$2a$10$TcXU5FkGPXWkWjaeGSFhL.2zkL.jipAggo4eDSQg3Co.KnT/N202y', '冯雪',   '23001020205', 2, 2, 'ENABLED');
 
 -- 5. 课程
 INSERT INTO course (id, code, name, teacher_id, description, status) VALUES
@@ -311,4 +311,5 @@ INSERT INTO grade
 (8, 8, 11, 60.00, 0, NULL),
 (10, 9, 13, 95.00, 0, NULL),
 (12, 10, 15, 0.00, 0, NULL);
+
 

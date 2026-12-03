@@ -1,27 +1,133 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import BasicLayout from '@/layouts/BasicLayout.vue'
-import HomeView from '@/views/HomeView.vue'
+import BlankLayout from '@/layouts/BlankLayout.vue'
+import TeacherLayout from '@/layouts/TeacherLayout.vue'
+import StudentLayout from '@/layouts/StudentLayout.vue'
+import { useUserStore } from '@/stores/user'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
       path: '/',
-      component: BasicLayout,
+      name: 'root',
+      component: BlankLayout,
+      meta: { title: '首页' }
+    },
+    {
+      path: '/login',
+      component: BlankLayout,
       children: [
         {
           path: '',
-          name: 'home',
-          component: HomeView
-        },
-        {
-          path: 'demo/assignments',
-          name: 'demo-assignments',
-          component: () => import('@/views/AssignmentDemoView.vue')
+          name: 'login',
+          component: () => import('@/views/login/LoginView.vue'),
+          meta: { title: '登录' }
         }
       ]
+    },
+    {
+      path: '/teacher',
+      component: TeacherLayout,
+      meta: { requiresAuth: true, roles: ['TEACHER'] },
+      children: [
+        {
+          path: '',
+          redirect: '/teacher/dashboard'
+        },
+        {
+          path: 'dashboard',
+          name: 'teacher-dashboard',
+          component: () => import('@/views/teacher/TeacherDashboardView.vue'),
+          meta: { title: '教师首页', roles: ['TEACHER'] }
+        }
+      ]
+    },
+    {
+      path: '/student',
+      component: StudentLayout,
+      meta: { requiresAuth: true, roles: ['STUDENT'] },
+      children: [
+        {
+          path: '',
+          redirect: '/student/assignments'
+        },
+        {
+          path: 'assignments',
+          name: 'student-assignments',
+          component: () => import('@/views/student/StudentAssignmentsView.vue'),
+          meta: { title: '我的作业', roles: ['STUDENT'] }
+        }
+      ]
+    },
+    {
+      path: '/403',
+      component: BlankLayout,
+      children: [
+        {
+          path: '',
+          name: 'forbidden',
+          component: () => import('@/views/error/ForbiddenView.vue'),
+          meta: { title: '无权限' }
+        }
+      ]
+    },
+    {
+      path: '/404',
+      component: BlankLayout,
+      children: [
+        {
+          path: '',
+          name: 'not-found',
+          component: () => import('@/views/error/NotFoundView.vue'),
+          meta: { title: '页面不存在' }
+        }
+      ]
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      redirect: '/404'
     }
   ]
+})
+
+router.beforeEach(async (to) => {
+  const userStore = useUserStore()
+
+  if (to.name === 'root') {
+    if (!userStore.token) {
+      return '/login'
+    }
+    if (!userStore.initialized) {
+      await userStore.restoreSession()
+    }
+    return userStore.isLoggedIn ? userStore.homePath : '/login'
+  }
+
+  const requiresAuth = to.matched.some((record) => record.meta.requiresAuth)
+  if (userStore.token && !userStore.initialized) {
+    await userStore.restoreSession()
+  }
+
+  if (requiresAuth && !userStore.isLoggedIn) {
+    return {
+      name: 'login',
+      query: { redirect: to.fullPath }
+    }
+  }
+
+  if (to.name === 'login' && userStore.isLoggedIn) {
+    return userStore.homePath
+  }
+
+  const roles = to.matched.flatMap((record) => record.meta.roles || [])
+  if (roles.length > 0 && !roles.includes(userStore.roleCode)) {
+    return { name: 'forbidden' }
+  }
+
+  if (to.meta.title) {
+    document.title = `${to.meta.title} · Python 作业智能评阅系统`
+  }
+  return true
 })
 
 export default router
