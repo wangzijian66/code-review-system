@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { fetchStudentAssignment } from '@/api/assignment'
+import { fetchSubmissionAiReview } from '@/api/aiReview'
 import {
   createSubmissionFile,
   createSubmissionJson,
@@ -33,6 +34,8 @@ const activeSubmission = ref(null)
 const activeStatus = ref(null)
 const results = ref([])
 const resultLoading = ref(false)
+const aiReview = ref(null)
+const aiReviewLoading = ref(false)
 const polling = ref(false)
 let pollTimer = null
 let pollDeadline = 0
@@ -47,6 +50,11 @@ const activeScore = computed(
 )
 const passedCount = computed(
   () => results.value.filter((item) => item.status === 'PASSED').length
+)
+const isAiHighRisk = computed(
+  () => aiReview.value?.riskScore !== null
+    && aiReview.value?.riskScore !== undefined
+    && Number(aiReview.value.riskScore) >= 0.6
 )
 const activeAttemptNo = computed(
   () => activeSubmission.value?.attemptNo ?? findAttemptNo(activeSubmissionId.value)
@@ -89,6 +97,27 @@ const resultStatusTypes = {
   ERROR: 'danger'
 }
 
+const aiStatusLabels = {
+  PENDING: '排队中',
+  RUNNING: '评阅中',
+  SUCCESS: '已完成',
+  FAILED: '失败'
+}
+
+const severityLabels = {
+  BLOCKER: '阻断',
+  MAJOR: '严重',
+  MINOR: '一般',
+  SUGGESTION: '建议'
+}
+
+const severityTypes = {
+  BLOCKER: 'danger',
+  MAJOR: 'danger',
+  MINOR: 'warning',
+  SUGGESTION: 'info'
+}
+
 function parseDate(value) {
   if (!value) return null
   const date = new Date(value.replace(' ', 'T'))
@@ -114,6 +143,16 @@ function formatScore(value) {
   if (value === null || value === undefined) return '-'
   const number = Number(value)
   return Number.isInteger(number) ? String(number) : number.toFixed(2)
+}
+
+function formatPercent(value) {
+  if (value === null || value === undefined) return '-'
+  return `${(Number(value) * 100).toFixed(0)}%`
+}
+
+function formatRisk(value) {
+  if (value === null || value === undefined) return '-'
+  return Number(value).toFixed(3)
 }
 
 function typeLabel(value) {
@@ -229,6 +268,7 @@ async function openSubmission(submissionId, { syncQuery = true } = {}) {
   activeSubmission.value = null
   activeStatus.value = null
   results.value = []
+  aiReview.value = null
   resultLoading.value = true
   if (syncQuery) {
     syncSubmissionQuery(submissionId)
@@ -248,6 +288,9 @@ async function openSubmission(submissionId, { syncQuery = true } = {}) {
     activeStatus.value = statusResponse.data
     if (['SUCCESS', 'FAILED'].includes(activeStatus.value?.status)) {
       await loadResults(submissionId)
+      if (activeStatus.value?.status === 'SUCCESS') {
+        await loadAiReview(submissionId)
+      }
     } else {
       startPolling(submissionId)
     }
@@ -265,6 +308,21 @@ async function loadResults(submissionId) {
   } catch (error) {
     results.value = []
     ElMessage.error(error.message || '加载测试用例结果失败')
+  }
+}
+
+async function loadAiReview(submissionId) {
+  aiReviewLoading.value = true
+  try {
+    const response = await fetchSubmissionAiReview(submissionId)
+    aiReview.value = response.data || null
+  } catch (error) {
+    aiReview.value = null
+    if (error.response?.status !== 404 && error.code !== 40400) {
+      ElMessage.error(error.message || '加载 AI 改进建议失败')
+    }
+  } finally {
+    aiReviewLoading.value = false
   }
 }
 
@@ -294,6 +352,7 @@ function startPolling(submissionId) {
         await Promise.all([loadResults(submissionId), refreshActiveSubmission(submissionId)])
         await loadDetail()
         if (status === 'SUCCESS') {
+          await loadAiReview(submissionId)
           ElMessage.success('判题完成')
         } else {
           ElMessage.error('判题失败，请联系教师查看判题环境')
@@ -326,6 +385,7 @@ function clearActiveSubmission() {
   activeSubmission.value = null
   activeStatus.value = null
   results.value = []
+  aiReview.value = null
   const query = { ...route.query }
   delete query.submissionId
   router.replace({ query })
@@ -570,6 +630,117 @@ onBeforeUnmount(() => {
             </template>
           </div>
         </div>
+      </el-card>
+
+      <el-card
+        v-if="hasActiveSubmission && (aiReviewLoading || aiReview)"
+        v-loading="aiReviewLoading"
+        shadow="never"
+        class="content-card"
+      >
+        <template #header>
+          <div class="card-header">
+            <span>AI 改进建议</span>
+            <div class="ai-card-badges">
+              <el-tag v-if="isAiHighRisk" type="danger" effect="dark" size="small">高风险</el-tag>
+              <el-tag
+                v-if="aiReview"
+                :type="submissionStatusTypes[aiReview.status] || 'info'"
+                effect="light"
+                size="small"
+              >
+                {{ aiStatusLabels[aiReview.status] || aiReview.status }}
+              </el-tag>
+            </div>
+          </div>
+        </template>
+
+        <template v-if="aiReview">
+          <el-alert
+            v-if="aiReview.status === 'PENDING' || aiReview.status === 'RUNNING'"
+            type="info"
+            :closable="false"
+            show-icon
+            title="AI 评阅处理中，请稍后刷新查看。"
+          />
+          <el-alert
+            v-else-if="aiReview.status === 'FAILED'"
+            type="warning"
+            :closable="false"
+            show-icon
+            title="AI 建议暂不可用，请以教师评语为准。"
+          />
+          <template v-else-if="aiReview.status === 'SUCCESS'">
+            <div class="ai-metrics">
+              <div class="ai-metric">
+                <span class="summary-label">置信度</span>
+                <strong>{{ formatPercent(aiReview.confidence) }}</strong>
+              </div>
+              <div class="ai-metric">
+                <span class="summary-label">风险分</span>
+                <div class="ai-risk-value">
+                  <strong>{{ formatRisk(aiReview.riskScore) }}</strong>
+                  <el-tag v-if="isAiHighRisk" type="danger" effect="dark" size="small">高风险</el-tag>
+                </div>
+              </div>
+            </div>
+
+            <div class="ai-section">
+              <span class="case-label">整体评价</span>
+              <p class="ai-summary">{{ aiReview.summary || '暂无总结' }}</p>
+            </div>
+
+            <div class="ai-section">
+              <span class="case-label">分项评价</span>
+              <el-empty
+                v-if="(aiReview.dimensions || []).length === 0"
+                description="暂无分项评价"
+              />
+              <div v-else class="ai-dimension-list">
+                <div
+                  v-for="(item, index) in aiReview.dimensions"
+                  :key="`${item.rubricItemId}-${index}`"
+                  class="ai-dimension-item"
+                >
+                  <div class="ai-dimension-head">
+                    <strong>{{ item.name || '未命名评分点' }}</strong>
+                    <span class="ai-dimension-score">
+                      {{ formatScore(item.score) }} / {{ formatScore(item.fullScore) }}
+                    </span>
+                  </div>
+                  <p class="ai-dimension-reason">{{ item.reason || '暂无评分理由' }}</p>
+                  <p v-if="item.evidence" class="ai-dimension-evidence">依据：{{ item.evidence }}</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="ai-section">
+              <span class="case-label">问题与建议</span>
+              <p v-if="(aiReview.problems || []).length === 0" class="ai-empty-text">未发现问题</p>
+              <div v-else class="ai-problem-list">
+                <div
+                  v-for="(item, index) in aiReview.problems"
+                  :key="index"
+                  class="ai-problem-item"
+                >
+                  <div class="ai-problem-head">
+                    <el-tag
+                      :type="severityTypes[item.severity] || 'info'"
+                      effect="light"
+                      size="small"
+                    >
+                      {{ severityLabels[item.severity] || item.severity || '提示' }}
+                    </el-tag>
+                    <span v-if="item.line" class="ai-problem-line">第 {{ item.line }} 行</span>
+                  </div>
+                  <p class="ai-problem-text">{{ item.problem || '未提供问题描述' }}</p>
+                  <p class="ai-problem-suggestion">建议：{{ item.suggestion || '请结合教师评语进一步改进' }}</p>
+                </div>
+              </div>
+            </div>
+          </template>
+        </template>
+        <el-empty v-else description="暂无 AI 评阅结果" />
       </el-card>
 
       <el-card shadow="never" class="content-card">
@@ -889,6 +1060,102 @@ pre {
   white-space: pre-wrap;
 }
 
+.ai-card-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ai-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.ai-metric strong {
+  color: #0f172a;
+  font-size: 15px;
+}
+
+.ai-risk-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-section {
+  margin-top: 16px;
+}
+
+.ai-summary,
+.ai-dimension-reason,
+.ai-problem-text,
+.ai-problem-suggestion {
+  margin: 8px 0 0;
+  color: #334155;
+  font-size: 13px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+
+.ai-dimension-list,
+.ai-problem-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.ai-dimension-item,
+.ai-problem-item {
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.ai-dimension-head,
+.ai-problem-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #0f172a;
+}
+
+.ai-dimension-score {
+  color: #0f9f7f;
+  font-weight: 700;
+}
+
+.ai-dimension-evidence,
+.ai-problem-line {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.ai-problem-suggestion {
+  color: #0f766e;
+}
+
+.ai-empty-text {
+  margin: 8px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
 @media (max-width: 900px) {
   .page-heading {
     align-items: flex-start;
@@ -914,7 +1181,8 @@ pre {
     grid-column: 1 / -1;
   }
 
-  .case-grid {
+  .case-grid,
+  .ai-metrics {
     grid-template-columns: minmax(0, 1fr);
   }
 }

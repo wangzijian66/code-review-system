@@ -63,6 +63,18 @@ const router = createRouter({
           name: 'TeacherAssignmentEdit',
           component: () => import('@/views/teacher/TeacherAssignmentEditView.vue'),
           meta: { title: '作业编辑', roles: ['TEACHER'] }
+        },
+        {
+          path: 'ai-reviews',
+          name: 'TeacherAiReviews',
+          component: () => import('@/views/teacher/TeacherAiReviewsView.vue'),
+          meta: { title: 'AI 评阅', roles: ['TEACHER'] }
+        },
+        {
+          path: 'ai-reviews/:submissionId',
+          name: 'TeacherAiReviewDetail',
+          component: () => import('@/views/teacher/TeacherAiReviewDetailView.vue'),
+          meta: { title: 'AI 评阅详情', roles: ['TEACHER'] }
         }
       ]
     },

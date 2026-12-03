@@ -57,7 +57,11 @@ public class SecurityConfig {
                         .hasRole("STUDENT")
                         .requestMatchers(HttpMethod.POST, "/api/v1/submissions", "/api/v1/submissions/")
                         .hasRole("STUDENT")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/submissions/*/ai-review")
+                        .hasRole("TEACHER")
                         .requestMatchers(HttpMethod.POST, "/api/v1/submissions/*/rejudge")
+                        .hasRole("TEACHER")
+                        .requestMatchers("/api/v1/ai-reviews", "/api/v1/ai-reviews/**")
                         .hasRole("TEACHER")
                         .requestMatchers("/api/v1/submissions", "/api/v1/submissions/**")
                         .hasAnyRole("TEACHER", "STUDENT")
@@ -82,5 +86,3 @@ public class SecurityConfig {
         return new ProviderManager(provider);
     }
 }
-
-
