@@ -2,7 +2,7 @@
 import RoleLayout from '@/layouts/RoleLayout.vue'
 
 const menuItems = [
-  { path: '/student/assignments', label: '我的作业', hint: '待完成' },
+  { path: '/student/assignments', label: '我的作业', hint: '步骤 5' },
   { path: '/student/submissions', label: '我的提交', disabled: true, hint: '步骤 6' },
   { path: '/student/grades', label: '我的成绩', disabled: true, hint: '步骤 8' }
 ]
@@ -13,3 +13,4 @@ const menuItems = [
     <RouterView />
   </RoleLayout>
 </template>
+

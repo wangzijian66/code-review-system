@@ -51,6 +51,18 @@ const router = createRouter({
           name: 'teacher-classes',
           component: () => import('@/views/teacher/TeacherClassesView.vue'),
           meta: { title: '班级管理', roles: ['TEACHER'] }
+        },
+        {
+          path: 'assignments',
+          name: 'TeacherAssignments',
+          component: () => import('@/views/teacher/TeacherAssignmentsView.vue'),
+          meta: { title: '作业管理', roles: ['TEACHER'] }
+        },
+        {
+          path: 'assignments/edit/:id?',
+          name: 'TeacherAssignmentEdit',
+          component: () => import('@/views/teacher/TeacherAssignmentEditView.vue'),
+          meta: { title: '作业编辑', roles: ['TEACHER'] }
         }
       ]
     },
@@ -65,9 +77,15 @@ const router = createRouter({
         },
         {
           path: 'assignments',
-          name: 'student-assignments',
+          name: 'StudentAssignments',
           component: () => import('@/views/student/StudentAssignmentsView.vue'),
           meta: { title: '我的作业', roles: ['STUDENT'] }
+        },
+        {
+          path: 'assignments/:id',
+          name: 'StudentAssignmentDetail',
+          component: () => import('@/views/student/StudentAssignmentDetailView.vue'),
+          meta: { title: '作业详情', roles: ['STUDENT'] }
         }
       ]
     },
@@ -143,4 +161,3 @@ router.beforeEach(async (to) => {
 })
 
 export default router
-

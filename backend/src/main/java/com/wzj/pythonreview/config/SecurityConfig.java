@@ -48,8 +48,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/demo/**").hasRole("TEACHER")
                         .requestMatchers("/api/v1/courses", "/api/v1/courses/**",
                                         "/api/v1/classes", "/api/v1/classes/**",
-                                        "/api/v1/students", "/api/v1/students/**")
+                                        "/api/v1/students", "/api/v1/students/**",
+                                        "/api/v1/assignments", "/api/v1/assignments/**")
                         .hasRole("TEACHER")
+                        .requestMatchers("/api/v1/student/assignments", "/api/v1/student/assignments/**")
+                        .hasRole("STUDENT")
                         .anyRequest().authenticated())
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(authenticationEntryPoint)
