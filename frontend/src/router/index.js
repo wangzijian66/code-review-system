@@ -75,6 +75,24 @@ const router = createRouter({
           name: 'TeacherAiReviewDetail',
           component: () => import('@/views/teacher/TeacherAiReviewDetailView.vue'),
           meta: { title: 'AI 评阅详情', roles: ['TEACHER'] }
+        },
+        {
+          path: 'reviews',
+          name: 'TeacherReviews',
+          component: () => import('@/views/teacher/TeacherReviewsView.vue'),
+          meta: { title: '复核队列', roles: ['TEACHER'] }
+        },
+        {
+          path: 'reviews/:submissionId',
+          name: 'TeacherReviewDetail',
+          component: () => import('@/views/teacher/TeacherReviewDetailView.vue'),
+          meta: { title: '复核详情', roles: ['TEACHER'] }
+        },
+        {
+          path: 'grades',
+          name: 'TeacherGrades',
+          component: () => import('@/views/teacher/TeacherGradesView.vue'),
+          meta: { title: '成绩管理', roles: ['TEACHER'] }
         }
       ]
     },
@@ -104,6 +122,12 @@ const router = createRouter({
           name: 'StudentSubmissions',
           component: () => import('@/views/student/StudentSubmissionsView.vue'),
           meta: { title: '我的提交', roles: ['STUDENT'] }
+        },
+        {
+          path: 'grades',
+          name: 'StudentGrades',
+          component: () => import('@/views/student/StudentGradesView.vue'),
+          meta: { title: '我的成绩', roles: ['STUDENT'] }
         }
       ]
     },

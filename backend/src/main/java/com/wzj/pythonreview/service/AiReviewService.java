@@ -124,6 +124,10 @@ public class AiReviewService {
         return toVO(review);
     }
 
+    public AiReviewVO getLatestReviewOrNull(Long submissionId) {
+        AiReview review = latestReview(submissionId);
+        return review == null ? null : toVO(review);
+    }
     public PageResult<AiReviewVO> pageReviews(Long teacherId, String status, long page, long size) {
         long current = Math.max(page, 1L);
         long pageSize = Math.min(Math.max(size, 1L), MAX_PAGE_SIZE);

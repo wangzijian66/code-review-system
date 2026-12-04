@@ -291,7 +291,7 @@ public class SubmissionService {
         throw BusinessException.notFound("提交记录不存在");
     }
 
-    private Assignment requireOwnedAssignment(Long teacherId, Long assignmentId) {
+    public Assignment requireOwnedAssignment(Long teacherId, Long assignmentId) {
         Assignment assignment = assignmentMapper.selectById(assignmentId);
         if (assignment == null) {
             throw BusinessException.notFound("作业不存在");
@@ -303,7 +303,7 @@ public class SubmissionService {
         return assignment;
     }
 
-    private List<Long> ownedAssignmentIds(Long teacherId) {
+    public List<Long> ownedAssignmentIds(Long teacherId) {
         List<Long> courseIds = courseMapper.selectList(
                         Wrappers.<Course>lambdaQuery().eq(Course::getTeacherId, teacherId)
                 ).stream()

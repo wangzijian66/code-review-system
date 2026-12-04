@@ -31,7 +31,7 @@ public class AiReviewRiskCalculator {
         return clamp(risk).setScale(3, RoundingMode.HALF_UP);
     }
 
-    private boolean executionFailure(Submission submission, List<RunResult> runResults) {
+    public boolean executionFailure(Submission submission, List<RunResult> runResults) {
         if (submission != null && "FAILED".equals(submission.getStatus())) {
             return true;
         }
@@ -39,7 +39,7 @@ public class AiReviewRiskCalculator {
                 || "ERROR".equals(item.getStatus()));
     }
 
-    private boolean conflict(List<ParsedDimension> dimensions, List<RunResult> runResults) {
+    public boolean conflict(List<ParsedDimension> dimensions, List<RunResult> runResults) {
         if (dimensions.isEmpty() || runResults.isEmpty()) {
             return false;
         }

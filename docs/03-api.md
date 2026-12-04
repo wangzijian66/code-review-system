@@ -701,8 +701,8 @@ R = 0.35E + 0.30C + 0.20G + 0.15U
 - `submission`：`SubmissionVO`
 - `runResults`：教师视角完整结果
 - `aiReview`：`AiReviewVO`，可能为 null
-- `rubricItems`：作业评分点
-- `reviewHistory`：历史复核记录，按时间倒序
+- `rubricItems`：作业评分点，字段同 `RubricItemDTO`
+- `reviewHistory`：历史复核记录，按时间倒序；元素字段为 `{id, teacherName, aiScoreSnapshot, finalScore, comment, decision, items, createdAt}`，其中 `items` 为 `[{rubricItemId, score}]`
 
 ### 10.3 ReviewSubmitRequest
 
@@ -753,9 +753,12 @@ R = 0.35E + 0.30C + 0.20G + 0.15U
   "studentName": "李同学",
   "studentNo": "23001010207",
   "submissionId": 10,
+  "courseName": "Python 程序设计",
   "functionalScore": 80.0,
   "aiScore": 10.0,
   "score": 87.0,
+  "comment": "功能实现基本正确，注意异常输入处理。",
+  "attemptCount": 1,
   "published": true,
   "publishedAt": "2026-12-03 10:00:00"
 }
