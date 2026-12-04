@@ -347,10 +347,10 @@
 | GET | `/assignments/{id}` | TEACHER（本人作业） | 路径 `id` | `AssignmentDetailVO` | 作业详情 |
 | PUT | `/assignments/{id}` | TEACHER（本人作业） | `AssignmentSaveRequest` | `AssignmentVO` | 编辑作业 |
 | DELETE | `/assignments/{id}` | TEACHER（本人作业） | 路径 `id` | `null` | 删除（仅草稿） |
-| POST | `/assignments/{id}/publish` | TEACHER（本人作业） | 路径 `id` | `null` | 发布作业 |
+| POST | `/assignments/{id}/publish` | TEACHER（本人作业） | 路径 `id` | `null` | 发布作业（发布前同样校验 Σscore 与总分一致） |
 | POST | `/assignments/batch-publish` | TEACHER | `{ids:[1,2]}` | `{successCount,failCount,errors[]}` | 批量发布 |
 | GET | `/assignments/{id}/rubrics` | TEACHER（本人作业） | 路径 `id` | `RubricItemDTO[]` | 评分点列表 |
-| PUT | `/assignments/{id}/rubrics` | TEACHER（本人作业） | `{items:[RubricItemDTO]}` | `null` | 批量保存评分点 |
+| PUT | `/assignments/{id}/rubrics` | TEACHER（本人作业） | `{items:[RubricItemDTO]}` | `null` | 批量保存评分点（Σscore 必须等于作业总分） |
 | GET | `/assignments/{id}/test-cases` | TEACHER（本人作业） | 路径 `id` | `TestCaseDTO[]` | 测试用例列表 |
 | PUT | `/assignments/{id}/test-cases` | TEACHER（本人作业） | `{items:[TestCaseDTO]}` | `null` | 批量保存测试用例 |
 
@@ -384,7 +384,7 @@
   "description": "测试用例通过情况",
   "type": "FUNCTION",
   "score": 80.0,
-  "weight": 0.8,
+  "weight": 1.0,
   "sortOrder": 1
 }
 ```
@@ -393,10 +393,12 @@
 |---|---|
 | type | `FUNCTION` / `AI` / `MANUAL` |
 | score | 该评分点分值，> 0 |
-| weight | 权重，0~1，建议合计为 1 |
+| weight | **已废弃**：仅为兼容旧数据保留，后端统一写入 `1.0000`，不参与计算 |
 | sortOrder | 排序，从 1 开始 |
 
-校验：评分点分值合计不得超过作业总分。
+校验：评分点分值合计必须等于作业总分（允许误差 ±0.01），否则返回 400 并提示差额。
+
+> 保存时后端强制把所有评分点的 `weight` 写为 `1.0000`。
 
 ### 6.3 TestCaseDTO
 
@@ -720,9 +722,10 @@ R = 0.35E + 0.30C + 0.20G + 0.15U
 
 校验：
 
-- `items` 必填，评分点必须属于该作业
+- `items` 必填，必须覆盖该作业全部评分点；缺失评分点时返回 400 并列出缺失名称
 - 各评分点分数在 `0 ~ 分值` 之间
-- `finalScore` 在 `0 ~ 作业总分` 之间
+- 服务端最终分 `finalScore = Σitems.score`，并校验不超过作业总分
+- 请求中的 `finalScore` 为兼容字段，可为 `null`；若传入且与服务端计算值不一致，返回 400，提示「最终总分由评分点合计得出，请刷新后重试」
 - `decision`：`APPROVED` / `MODIFIED`
 - `comment` 最长 2000 字
 

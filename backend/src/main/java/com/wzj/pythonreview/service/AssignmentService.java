@@ -51,6 +51,8 @@ public class AssignmentService {
     private static final String PUBLISHED = "PUBLISHED";
     private static final String CLOSED = "CLOSED";
     private static final Set<String> STATUSES = Set.of(DRAFT, PUBLISHED, CLOSED);
+    private static final BigDecimal RUBRIC_SCORE_TOLERANCE = new BigDecimal("0.01");
+    private static final BigDecimal RUBRIC_WEIGHT_FIXED = new BigDecimal("1.0000");
 
     private final AssignmentMapper assignmentMapper;
     private final CourseMapper courseMapper;
@@ -206,9 +208,7 @@ public class AssignmentService {
         if (testCases.isEmpty()) {
             throw BusinessException.conflict("发布前至少需要配置 1 条测试用例");
         }
-        if (sumRubricScores(rubrics).compareTo(assignment.getTotalScore()) > 0) {
-            throw BusinessException.conflict("评分点分值合计不能超过作业总分");
-        }
+        assertRubricTotalMatches(sumRubricScores(rubrics), assignment.getTotalScore(), "请调整评分点后再发布");
         if (sumTestCaseScores(testCases).compareTo(assignment.getTotalScore()) > 0) {
             throw BusinessException.conflict("测试用例分值合计不能超过作业总分");
         }
@@ -253,9 +253,7 @@ public class AssignmentService {
     public void saveRubrics(Long teacherId, Long assignmentId, List<RubricItemDTO> items) {
         Assignment assignment = requireOwnedAssignment(teacherId, assignmentId);
         BigDecimal sum = sumRubricScoresDto(items);
-        if (sum.compareTo(assignment.getTotalScore()) > 0) {
-            throw BusinessException.conflict("评分点分值合计不能超过作业总分");
-        }
+        assertRubricTotalMatches(sum, assignment.getTotalScore(), "请调整评分点后再保存");
 
         rubricItemMapper.delete(Wrappers.<RubricItem>lambdaQuery()
                 .eq(RubricItem::getAssignmentId, assignmentId));
@@ -267,7 +265,7 @@ public class AssignmentService {
             entity.setDescription(normalizeNullable(item.description()));
             entity.setType(item.type());
             entity.setScore(item.score());
-            entity.setWeight(item.weight());
+            entity.setWeight(RUBRIC_WEIGHT_FIXED);
             entity.setSortOrder(item.sortOrder());
             entity.setDeleted(0);
             entity.setCreatedAt(now);
@@ -363,6 +361,20 @@ public class AssignmentService {
         if (deadline == null || !deadline.isAfter(LocalDateTime.now())) {
             throw BusinessException.badRequest("截止时间必须晚于当前时间");
         }
+    }
+
+    private void assertRubricTotalMatches(BigDecimal rubricSum, BigDecimal totalScore, String action) {
+        BigDecimal total = totalScore == null ? BigDecimal.ZERO : totalScore;
+        BigDecimal diff = rubricSum.subtract(total).abs();
+        if (diff.compareTo(RUBRIC_SCORE_TOLERANCE) > 0) {
+            throw BusinessException.badRequest("评分点分值合计 " + plainScore(rubricSum)
+                    + " 分，与作业总分 " + plainScore(total)
+                    + " 分相差 " + plainScore(diff) + " 分，" + action);
+        }
+    }
+
+    private String plainScore(BigDecimal value) {
+        return value.stripTrailingZeros().toPlainString();
     }
 
     private BigDecimal sumRubricScores(List<RubricItem> items) {

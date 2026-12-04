@@ -18,7 +18,7 @@ public record ReviewSubmitRequest(
         @Valid
         List<ReviewScoreItem> items,
 
-        @NotNull(message = "最终总分不能为空")
+        // 兼容字段：服务端始终按评分点合计计算最终分；仅当传入值与计算值不一致时拒绝
         @DecimalMin(value = "0", message = "最终总分不能小于 0")
         @Digits(integer = 4, fraction = 2, message = "最终总分最多 2 位小数")
         BigDecimal finalScore,

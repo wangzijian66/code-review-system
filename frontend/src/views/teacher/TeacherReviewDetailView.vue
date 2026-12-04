@@ -168,7 +168,6 @@ function buildPayload() {
       rubricItemId: item.rubricItemId,
       score: Number(item.score)
     })),
-    finalScore: Number(finalScore.value),
     comment: comment.value || null,
     decision: decision.value
   }
@@ -414,14 +413,8 @@ onMounted(loadDetail)
             </div>
 
             <div class="final-row">
-              <span>最终总分</span>
-              <el-input-number
-                v-model="finalScore"
-                :min="0"
-                :step="1"
-                :precision="2"
-                controls-position="right"
-              />
+              <span>最终总分（由评分点合计得出）</span>
+              <span class="final-score-value">{{ formatScore(finalScore) }} 分</span>
             </div>
 
             <div class="decision-row">
@@ -788,8 +781,10 @@ pre {
   font-size: 13px;
 }
 
-.final-row :deep(.el-input-number) {
-  width: 140px;
+.final-score-value {
+  color: #1d4ed8;
+  font-size: 18px;
+  font-weight: 700;
 }
 
 .form-actions {

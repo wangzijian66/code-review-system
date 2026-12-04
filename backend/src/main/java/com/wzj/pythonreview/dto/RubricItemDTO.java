@@ -30,7 +30,7 @@ public record RubricItemDTO(
         @Digits(integer = 4, fraction = 2, message = "评分点分值最多 2 位小数")
         BigDecimal score,
 
-        @NotNull(message = "评分点权重不能为空")
+        // 已废弃：仅为兼容旧数据/旧客户端保留，后端保存时统一写为 1.0000，不参与任何计算
         @DecimalMin(value = "0.0", message = "评分点权重不能小于 0")
         @DecimalMax(value = "1.0", message = "评分点权重不能大于 1")
         @Digits(integer = 1, fraction = 4, message = "评分点权重最多 4 位小数")

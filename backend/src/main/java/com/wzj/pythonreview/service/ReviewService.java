@@ -222,8 +222,12 @@ public class ReviewService {
         Map<Long, RubricItem> rubricById = rubrics.stream()
                 .collect(Collectors.toMap(RubricItem::getId, item -> item));
 
+        if (request.items() == null || request.items().isEmpty()) {
+            throw BusinessException.badRequest("评分点分数不能为空");
+        }
         Set<Long> seenRubricIds = new HashSet<>();
         List<Map<String, Object>> scoreItems = new ArrayList<>();
+        BigDecimal computedFinalScore = BigDecimal.ZERO;
         for (ReviewSubmitRequest.ReviewScoreItem item : request.items()) {
             if (item == null || item.rubricItemId() == null) {
                 throw BusinessException.badRequest("评分点 ID 不能为空");
@@ -249,14 +253,20 @@ public class ReviewService {
             detail.put("rubricItemId", rubric.getId());
             detail.put("score", item.score());
             scoreItems.add(detail);
+            computedFinalScore = computedFinalScore.add(item.score());
         }
 
-        BigDecimal finalScore = request.finalScore();
-        if (finalScore == null) {
-            throw BusinessException.badRequest("最终总分不能为空");
+        List<String> missingNames = rubrics.stream()
+                .filter(rubric -> !seenRubricIds.contains(rubric.getId()))
+                .map(RubricItem::getName)
+                .toList();
+        if (!missingNames.isEmpty()) {
+            throw BusinessException.badRequest("缺少评分点：" + String.join("、", missingNames));
         }
-        if (finalScore.compareTo(BigDecimal.ZERO) < 0) {
-            throw BusinessException.badRequest("最终总分不能小于 0");
+
+        BigDecimal finalScore = computedFinalScore;
+        if (request.finalScore() != null && request.finalScore().compareTo(finalScore) != 0) {
+            throw BusinessException.badRequest("最终总分由评分点合计得出，请刷新后重试");
         }
         if (assignment.getTotalScore() != null && finalScore.compareTo(assignment.getTotalScore()) > 0) {
             throw BusinessException.badRequest("最终总分不能超过作业总分");

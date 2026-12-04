@@ -50,10 +50,8 @@ const rubricSum = computed(() => roundScore(
 const testCaseSum = computed(() => roundScore(
   testCases.value.reduce((sum, item) => sum + (Number(item.score) || 0), 0)
 ))
-const weightSum = computed(() => {
-  const total = rubrics.value.reduce((sum, item) => sum + (Number(item.weight) || 0), 0)
-  return Math.round(total * 10000) / 10000
-})
+const rubricDiff = computed(() => roundScore(Number(form.totalScore || 0) - rubricSum.value))
+const rubricMatched = computed(() => Math.abs(rubricDiff.value) <= 0.01)
 
 const typeOptions = [
   { value: 'FUNCTION', label: 'FUNCTION · 功能实现' },
@@ -129,7 +127,7 @@ function createRubric(overrides = {}) {
     description: '',
     type: 'FUNCTION',
     score: 0,
-    weight: 0.5,
+    weight: 1.0,
     sortOrder: rubrics.value.length + 1,
     ...overrides
   }
@@ -206,7 +204,7 @@ async function loadPage() {
         description: item.description || '',
         type: item.type || 'FUNCTION',
         score: Number(item.score ?? 0),
-        weight: Number(item.weight ?? 0),
+        weight: 1.0,
         sortOrder: item.sortOrder ?? 1
       }))
       testCases.value = (testCaseResponse.data || []).map((item) => ({
@@ -227,8 +225,16 @@ async function loadPage() {
           description: '测试用例通过情况',
           type: 'FUNCTION',
           score: 80,
-          weight: 0.8,
+          weight: 1.0,
           sortOrder: 1
+        }),
+        createRubric({
+          name: '代码规范',
+          description: '命名、结构与可读性',
+          type: 'MANUAL',
+          score: 20,
+          weight: 1.0,
+          sortOrder: 2
         })
       ]
       testCases.value = [
@@ -344,16 +350,15 @@ function validateRubrics() {
     if (!(Number(item.score) > 0)) {
       return `第 ${index + 1} 个评分点分值必须大于 0`
     }
-    if (item.weight === null || item.weight === undefined
-      || Number(item.weight) < 0 || Number(item.weight) > 1) {
-      return `第 ${index + 1} 个评分点权重应在 0~1 之间`
-    }
     if (!item.sortOrder || item.sortOrder < 1) {
       return `第 ${index + 1} 个评分点排序必须从 1 开始`
     }
   }
-  if (rubricSum.value > Number(form.totalScore)) {
-    return '评分点分值合计不能超过作业总分'
+  if (!rubricMatched.value) {
+    const diff = Math.abs(rubricDiff.value)
+    return rubricDiff.value > 0
+      ? `评分点合计 ${formatScore(rubricSum.value)} 分，比作业总分 ${formatScore(form.totalScore)} 分少 ${formatScore(diff)} 分，请调整后再保存`
+      : `评分点合计 ${formatScore(rubricSum.value)} 分，比作业总分 ${formatScore(form.totalScore)} 分多 ${formatScore(diff)} 分，请调整后再保存`
   }
   return null
 }
@@ -401,7 +406,7 @@ function buildRubricPayload() {
     description: item.description?.trim() || null,
     type: item.type,
     score: Number(item.score),
-    weight: Number(item.weight),
+    weight: 1.0,
     sortOrder: index + 1
   }))
 }
@@ -631,21 +636,17 @@ onBeforeUnmount(() => {
         <el-tab-pane :label="`评分点（${rubrics.length}）`" name="rubrics">
           <div
             class="sum-bar"
-            :class="{ 'sum-bar--over': rubricSum > Number(form.totalScore) }"
+            :class="{ 'sum-bar--over': !rubricMatched }"
           >
             <span>评分点合计：<strong>{{ formatScore(rubricSum) }}</strong> / 总分 {{ formatScore(form.totalScore) }}</span>
-            <span>权重合计：{{ weightSum }}（建议为 1）</span>
+            <span v-if="!rubricMatched" class="sum-diff">差额 {{ formatScore(Math.abs(rubricDiff)) }} 分</span>
+            <span v-else class="sum-ok">合计与总分一致</span>
           </div>
 
           <el-table :data="rubrics" border empty-text="暂无评分点">
             <el-table-column label="名称" min-width="150">
               <template #default="{ row }">
                 <el-input v-model="row.name" maxlength="100" placeholder="评分点名称" />
-              </template>
-            </el-table-column>
-            <el-table-column label="说明" min-width="190">
-              <template #default="{ row }">
-                <el-input v-model="row.description" maxlength="500" placeholder="评分说明（选填）" />
               </template>
             </el-table-column>
             <el-table-column label="类型" width="190">
@@ -673,17 +674,9 @@ onBeforeUnmount(() => {
                 />
               </template>
             </el-table-column>
-            <el-table-column label="权重" width="120">
+            <el-table-column label="说明" min-width="190">
               <template #default="{ row }">
-                <el-input-number
-                  v-model="row.weight"
-                  :min="0"
-                  :max="1"
-                  :precision="2"
-                  :step="0.1"
-                  controls-position="right"
-                  class="full-width"
-                />
+                <el-input v-model="row.description" maxlength="500" placeholder="评分说明（选填）" />
               </template>
             </el-table-column>
             <el-table-column label="排序" width="100">
@@ -792,8 +785,8 @@ onBeforeUnmount(() => {
         </div>
         <div class="action-buttons">
           <el-button @click="goBack">返回列表</el-button>
-          <el-button :loading="saving" @click="handleSave(false)">保存草稿</el-button>
-          <el-button type="primary" :loading="saving" @click="handleSave(true)">保存并发布</el-button>
+          <el-button :loading="saving" :disabled="!rubricMatched" @click="handleSave(false)">保存草稿</el-button>
+          <el-button type="primary" :loading="saving" :disabled="!rubricMatched" @click="handleSave(true)">保存并发布</el-button>
         </div>
       </div>
     </el-card>
@@ -887,6 +880,15 @@ h1 {
 
 .sum-bar--over strong {
   color: #dc2626;
+}
+
+.sum-diff {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.sum-ok {
+  color: #15803d;
 }
 
 .add-row-button {

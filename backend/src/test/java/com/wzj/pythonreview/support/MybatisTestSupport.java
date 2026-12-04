@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.wzj.pythonreview.entity.Assignment;
 import com.wzj.pythonreview.entity.Course;
+import com.wzj.pythonreview.entity.Grade;
 import com.wzj.pythonreview.entity.RubricItem;
 import com.wzj.pythonreview.entity.RunResult;
 import com.wzj.pythonreview.entity.Submission;
@@ -38,6 +39,7 @@ public final class MybatisTestSupport {
         init(TestCase.class);
         init(RubricItem.class);
         init(RunResult.class);
+        init(Grade.class);
         initialized = true;
     }
 

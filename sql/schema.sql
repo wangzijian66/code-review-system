@@ -146,7 +146,7 @@ CREATE TABLE rubric_item (
     description    VARCHAR(500)  DEFAULT NULL COMMENT '评分说明',
     type           VARCHAR(16)   NOT NULL COMMENT 'FUNCTION / AI / MANUAL',
     score          DECIMAL(6, 2) NOT NULL COMMENT '分值',
-    weight         DECIMAL(5, 4) NOT NULL DEFAULT 1.0000 COMMENT '权重，0~1',
+    weight         DECIMAL(5, 4) NOT NULL DEFAULT 1.0000 COMMENT '已废弃，不参与计算',
     sort_order     INT           NOT NULL DEFAULT 0 COMMENT '排序',
     deleted        TINYINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除',
     created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
