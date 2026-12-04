@@ -298,6 +298,7 @@ npm run build
 - 演示截图：`docs/screenshots/`
 - 接口集合：`docs/postman/python-review.postman_collection.json`
 - 开发计划与验收：`docs/05-plan.md`
+- v1 之后变更计划（v1.1 - v1.4）：`docs/06-v1.1-change-plan.md`
 
 演示主流程：
 
