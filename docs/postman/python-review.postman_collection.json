@@ -1,0 +1,473 @@
+{
+  "info": {
+    "name": "高校 Python 编程作业智能评阅系统",
+    "description": "P0 主流程接口集合：教师登录、统计、课程/班级/作业、学生提交与判题、AI 评阅、教师复核、成绩发布。使用前先启动后端，默认 http://localhost:8080/api/v1。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api/v1" },
+    { "key": "teacherToken", "value": "" },
+    { "key": "studentToken", "value": "" },
+    { "key": "teacherId", "value": "1" },
+    { "key": "studentId", "value": "3" },
+    { "key": "assignmentId", "value": "1" },
+    { "key": "submissionId", "value": "1" },
+    { "key": "reviewSubmissionId", "value": "4" },
+    { "key": "reviewAssignmentId", "value": "2" },
+    { "key": "rubricItemId1", "value": "4" },
+    { "key": "gradeId", "value": "7" }
+  ],
+  "item": [
+    {
+      "name": "01 教师登录",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"teacher01\",\n  \"password\": \"123456\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "if (body.code === 0) { pm.collectionVariables.set('teacherToken', body.data.token); pm.collectionVariables.set('teacherId', body.data.user.id); }",
+              "pm.test('登录成功', () => pm.expect(body.code).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 学生登录",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"student01\",\n  \"password\": \"123456\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "if (body.code === 0) { pm.collectionVariables.set('studentToken', body.data.token); pm.collectionVariables.set('studentId', body.data.user.id); }",
+              "pm.test('学生登录成功', () => pm.expect(body.code).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 教师首页统计",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{teacherToken}}" }],
+        "url": { "raw": "{{baseUrl}}/stats/teacher", "host": ["{{baseUrl}}"], "path": ["stats", "teacher"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('教师统计成功', () => pm.expect(body.code).to.eql(0));",
+              "pm.test('课程数不少于 10', () => pm.expect(body.data.courseCount).to.be.at.least(10));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 学生首页统计",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+        "url": { "raw": "{{baseUrl}}/stats/student", "host": ["{{baseUrl}}"], "path": ["stats", "student"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('学生统计成功', () => pm.expect(body.code).to.eql(0));",
+              "pm.test('已提交不少于 10', () => pm.expect(body.data.submittedCount).to.be.at.least(10));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 教师课程列表",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{teacherToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/courses?page=1&size=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["courses"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "size", "value": "10" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('课程分页成功', () => pm.expect(body.code).to.eql(0));",
+              "pm.test('课程总数不少于 10', () => pm.expect(body.data.total).to.be.at.least(10));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 教师班级列表",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{teacherToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/classes?page=1&size=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["classes"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "size", "value": "10" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('班级分页成功', () => pm.expect(body.code).to.eql(0));",
+              "pm.test('班级总数不少于 10', () => pm.expect(body.data.total).to.be.at.least(10));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 教师作业列表",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{teacherToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/assignments?page=1&size=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["assignments"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "size", "value": "10" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('作业分页成功', () => pm.expect(body.code).to.eql(0));",
+              "pm.test('作业总数不少于 10', () => pm.expect(body.data.total).to.be.at.least(10));",
+              "if (body.data.records.length > 0) { pm.collectionVariables.set('assignmentId', body.data.records[0].id); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 学生作业列表",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/student/assignments?page=1&size=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["student", "assignments"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "size", "value": "10" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('学生作业分页成功', () => pm.expect(body.code).to.eql(0));",
+              "pm.test('学生作业总数不少于 10', () => pm.expect(body.data.total).to.be.at.least(10));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 学生提交代码",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": { "raw": "{{baseUrl}}/submissions", "host": ["{{baseUrl}}"], "path": ["submissions"] },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"assignmentId\": {{assignmentId}},\n  \"fileName\": \"main.py\",\n  \"sourceCode\": \"print(1)\\n\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('提交成功', () => pm.expect(body.code).to.eql(0));",
+              "if (body.code === 0) { pm.collectionVariables.set('submissionId', body.data.submissionId); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 查询判题状态",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/submissions/{{submissionId}}/status",
+          "host": ["{{baseUrl}}"],
+          "path": ["submissions", "{{submissionId}}", "status"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('状态查询成功', () => pm.expect(body.code).to.eql(0));",
+              "pm.test('状态字段存在', () => pm.expect(body.data.status).to.be.a('string'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 触发 AI 评阅",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/submissions/{{submissionId}}/ai-review",
+          "host": ["{{baseUrl}}"],
+          "path": ["submissions", "{{submissionId}}", "ai-review"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('AI 评阅触发成功', () => pm.expect(body.code).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 教师复核队列",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{teacherToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/reviews/queue?page=1&size=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["reviews", "queue"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "size", "value": "10" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('复核队列成功', () => pm.expect(body.code).to.eql(0));",
+              "pm.test('复核队列不少于 10 条', () => pm.expect(body.data.total).to.be.at.least(10));",
+              "if (body.data.records.length > 0) { pm.collectionVariables.set('reviewSubmissionId', body.data.records[0].submissionId); pm.collectionVariables.set('reviewAssignmentId', body.data.records[0].assignmentId); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 复核详情",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{teacherToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/reviews/{{reviewSubmissionId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["reviews", "{{reviewSubmissionId}}"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('复核详情成功', () => pm.expect(body.code).to.eql(0));",
+              "pm.test('包含评分点', () => pm.expect(body.data.rubricItems.length).to.be.at.least(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 查询复核作业评分点",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{teacherToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/assignments/{{reviewAssignmentId}}/rubrics",
+          "host": ["{{baseUrl}}"],
+          "path": ["assignments", "{{reviewAssignmentId}}", "rubrics"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('评分点查询成功', () => pm.expect(body.code).to.eql(0));",
+              "if (body.data.length > 0) { pm.collectionVariables.set('rubricItemId1', body.data[0].id); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 教师提交复核",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{teacherToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/reviews/{{reviewSubmissionId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["reviews", "{{reviewSubmissionId}}"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"items\": [\n    { \"rubricItemId\": {{rubricItemId1}}, \"score\": 60.0 }\n  ],\n  \"finalScore\": 60.0,\n  \"comment\": \"Postman 演示复核：确认功能实现，按评分点给分。\",\n  \"decision\": \"MODIFIED\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('复核提交成功', () => pm.expect(body.code).to.eql(0));",
+              "if (body.code === 0) { pm.collectionVariables.set('gradeId', body.data.gradeId); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 发布成绩",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{teacherToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/grades/{{gradeId}}/publish",
+          "host": ["{{baseUrl}}"],
+          "path": ["grades", "{{gradeId}}", "publish"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('成绩发布成功', () => pm.expect(body.code).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 学生查看成绩",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/grades/my?page=1&size=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["grades", "my"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "size", "value": "10" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('学生成绩查询成功', () => pm.expect(body.code).to.eql(0));",
+              "pm.test('已发布成绩不少于 10 条', () => pm.expect(body.data.total).to.be.at.least(10));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

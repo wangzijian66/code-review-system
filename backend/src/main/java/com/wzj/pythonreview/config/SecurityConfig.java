@@ -69,6 +69,10 @@ public class SecurityConfig {
                         .hasRole("STUDENT")
                         .requestMatchers("/api/v1/grades", "/api/v1/grades/**")
                         .hasRole("TEACHER")
+                        .requestMatchers("/api/v1/stats/teacher")
+                        .hasRole("TEACHER")
+                        .requestMatchers("/api/v1/stats/student")
+                        .hasRole("STUDENT")
                         .requestMatchers("/api/v1/submissions", "/api/v1/submissions/**")
                         .hasAnyRole("TEACHER", "STUDENT")
                         .anyRequest().authenticated())
@@ -92,3 +96,4 @@ public class SecurityConfig {
         return new ProviderManager(provider);
     }
 }
+

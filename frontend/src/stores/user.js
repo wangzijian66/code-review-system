@@ -22,7 +22,7 @@ export const useUserStore = defineStore('user', () => {
       return '/teacher/dashboard'
     }
     if (roleCode.value === 'STUDENT') {
-      return '/student/assignments'
+      return '/student/dashboard'
     }
     return '/login'
   })

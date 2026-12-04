@@ -50,13 +50,14 @@ frontend/src/
 | `/teacher/reviews` | `TeacherReviews` | 复核队列 | TEACHER | 高风险与必审提交 |
 | `/teacher/reviews/:submissionId` | `TeacherReviewDetail` | 复核详情 | TEACHER | 源码、测试结果、AI 评价、打分 |
 | `/teacher/grades` | `TeacherGrades` | 成绩列表 | TEACHER | 按作业筛选、发布成绩 |
+| `/student/dashboard` | `StudentDashboard` | 学生首页 | STUDENT | 统计卡片与最近作业 |
 | `/student/assignments` | `StudentAssignments` | 作业列表 | STUDENT | 本班已发布作业 |
 | `/student/assignments/:id` | `StudentAssignmentDetail` | 作业详情/提交 | STUDENT | 题目、评分点、代码编辑、提交、结果 |
 | `/student/submissions` | `StudentSubmissions` | 我的提交 | STUDENT | 提交历史与判题状态 |
 | `/student/grades` | `StudentGrades` | 我的成绩 | STUDENT | 已发布成绩与 AI 建议 |
 | `/403` | `Forbidden` | 无权限 | 全部 | 角色不匹配或后端返回 403 |
 | `/404` | `NotFound` | 页面不存在 | 全部 | 兜底路由 |
-| `/` | — | 重定向 | 全部 | 未登录 → `/login`；教师 → `/teacher/dashboard`；学生 → `/student/assignments` |
+| `/` | — | 重定向 | 全部 | 未登录 → `/login`；教师 → `/teacher/dashboard`；学生 → `/student/dashboard` |
 
 ### 2.1 路由元信息
 
@@ -75,7 +76,7 @@ meta: {
 2. 无 Token：跳转 `/login?redirect=<目标地址>`。
 3. 有 Token 但用户信息未加载：调用 `GET /auth/me` 恢复登录态；失败则清除 Token 并跳登录。
 4. `meta.roles` 不包含当前角色：跳转 `/403`。
-5. 已登录访问 `/login`：教师跳 `/teacher/dashboard`，学生跳 `/student/assignments`。
+5. 已登录访问 `/login`：教师跳 `/teacher/dashboard`，学生跳 `/student/dashboard`。
 
 ---
 
@@ -96,6 +97,7 @@ meta: {
 
 | 菜单 | 路由 | 图标建议 | 说明 |
 |---|---|---|---|
+| 首页 | `/student/dashboard` | HomeFilled | 统计与待办 |
 | 我的作业 | `/student/assignments` | Document | 已发布作业 |
 | 我的提交 | `/student/submissions` | Upload | 提交历史与结果 |
 | 我的成绩 | `/student/grades` | Medal | 已发布成绩与建议 |
@@ -125,7 +127,7 @@ meta: {
 
 1. 提交 `POST /auth/login`。
 2. 成功后保存 Token 与用户信息到 Pinia + localStorage。
-3. 按角色跳转：教师 → `/teacher/dashboard`；学生 → `/student/assignments`。
+3. 按角色跳转：教师 → `/teacher/dashboard`；学生 → `/student/dashboard`。
 4. 若存在 `redirect` 参数且角色匹配，优先跳转目标地址。
 5. 失败提示“用户名或密码错误”，不清空用户名。
 
@@ -384,7 +386,30 @@ meta: {
 
 ---
 
-### 4.10 学生作业列表 `/student/assignments`
+### 4.10 学生首页 `/student/dashboard`
+
+**角色**：STUDENT
+
+**页面元素**：
+
+- 3 个统计卡片：待完成作业、已提交作业、平均分
+- 最近作业列表（最近 5 条，点击进入作业详情）
+- 快捷入口：去写作业、查看成绩
+
+**接口**：
+
+- `GET /stats/student`
+- `GET /student/assignments?page=1&size=5`
+
+**状态**：
+
+- 加载中：`v-loading`
+- 无数据：卡片显示 0，最近作业显示空状态
+- 接口失败：卡片显示 `--`，不阻塞页面
+
+---
+
+### 4.11 学生作业列表 `/student/assignments`
 
 **角色**：STUDENT
 
@@ -410,7 +435,7 @@ meta: {
 
 ---
 
-### 4.11 学生作业详情/提交 `/student/assignments/:id`
+### 4.12 学生作业详情/提交 `/student/assignments/:id`
 
 **角色**：STUDENT
 
@@ -448,7 +473,7 @@ meta: {
 
 ---
 
-### 4.12 我的提交 `/student/submissions`
+### 4.13 我的提交 `/student/submissions`
 
 **角色**：STUDENT
 
@@ -467,7 +492,7 @@ meta: {
 
 ---
 
-### 4.13 我的成绩 `/student/grades`
+### 4.14 我的成绩 `/student/grades`
 
 **角色**：STUDENT
 
@@ -494,7 +519,7 @@ meta: {
 
 ---
 
-### 4.14 异常页
+### 4.15 异常页
 
 | 页面 | 路由 | 内容 |
 |---|---|---|

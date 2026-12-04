@@ -42,6 +42,8 @@ public class SubmissionJudgeService {
     private final RunResultMapper runResultMapper;
     private final CodeRunner codeRunner;
 
+    private final FunctionalScoreCalculator functionalScoreCalculator;
+
     @Async("judgeExecutor")
     public void judgeAsync(Long submissionId) {
         judge(submissionId);
@@ -73,7 +75,8 @@ public class SubmissionJudgeService {
                 }
                 runResultMapper.insert(outcome.runResult());
             }
-            BigDecimal functionalScore = capFunctionalScore(submission.getAssignmentId(), passedScore);
+            List<RubricItem> rubricItems = loadRubricItems(submission.getAssignmentId());
+            BigDecimal functionalScore = functionalScoreCalculator.calculate(passedScore, rubricItems);
             markFinished(submissionId, SUCCESS, functionalScore);
             log.info("Submission {} judged successfully with functional score {}",
                     submissionId, functionalScore);
@@ -128,18 +131,11 @@ public class SubmissionJudgeService {
         return new ExecuteOutcome(status, runResult);
     }
 
-    private BigDecimal capFunctionalScore(Long assignmentId, BigDecimal passedScore) {
-        BigDecimal cap = rubricItemMapper.selectList(
-                        Wrappers.<RubricItem>lambdaQuery()
-                                .eq(RubricItem::getAssignmentId, assignmentId)
-                                .eq(RubricItem::getType, "FUNCTION")
-                ).stream()
-                .map(item -> safeScore(item.getScore()))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (cap.signum() <= 0) {
-            return passedScore;
-        }
-        return passedScore.min(cap);
+    private List<RubricItem> loadRubricItems(Long assignmentId) {
+        return rubricItemMapper.selectList(
+                Wrappers.<RubricItem>lambdaQuery()
+                        .eq(RubricItem::getAssignmentId, assignmentId)
+        );
     }
 
     private void markRunning(Long submissionId) {
@@ -182,3 +178,4 @@ public class SubmissionJudgeService {
     private record ExecuteOutcome(String status, RunResult runResult) {
     }
 }
+

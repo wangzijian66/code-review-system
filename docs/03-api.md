@@ -800,6 +800,20 @@ R = 0.35E + 0.30C + 0.20G + 0.15U
 }
 ```
 
+### 12.3 统计口径
+
+| 字段 | 口径 |
+|---|---|
+| `courseCount` | 当前教师名下未删除的课程数 |
+| `activeAssignmentCount` | 当前教师课程下状态为 `PUBLISHED` 的作业数 |
+| `pendingReviewCount` | 与 `GET /reviews/queue` 一致：未复核且命中高风险、执行异常或 AI 冲突的提交数 |
+| `averageScore`（教师） | 当前教师作业下已发布成绩的平均分；无数据返回 `0.0` |
+| `pendingAssignmentCount` | 学生所在班级中 `PUBLISHED`、未截止且该生尚未提交过的作业数 |
+| `submittedCount` | 该生已提交过的作业数（按作业去重，不按提交次数累计） |
+| `averageScore`（学生） | 该生已发布成绩的平均分；无数据返回 `0.0` |
+
+> 平均分统一保留 1 位小数，采用 `HALF_UP` 舍入。统计接口只返回当前登录用户的数据，不接受 `teacherId` / `studentId` 等越权参数。
+
 ---
 
 ## 13. 临时验证接口（仅步骤 2）

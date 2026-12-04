@@ -103,7 +103,13 @@ const router = createRouter({
       children: [
         {
           path: '',
-          redirect: '/student/assignments'
+          redirect: '/student/dashboard'
+        },
+        {
+          path: 'dashboard',
+          name: 'StudentDashboard',
+          component: () => import('@/views/student/StudentDashboardView.vue'),
+          meta: { title: '学生首页', roles: ['STUDENT'] }
         },
         {
           path: 'assignments',

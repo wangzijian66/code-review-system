@@ -1,9 +1,107 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { fetchAssignments } from '@/api/assignment'
+import { fetchReviewQueue } from '@/api/review'
+import { fetchTeacherStats } from '@/api/stats'
 import { useUserStore } from '@/stores/user'
 
+const router = useRouter()
 const userStore = useUserStore()
 const user = computed(() => userStore.user || {})
+
+const statsLoading = ref(false)
+const stats = ref(null)
+const queueLoading = ref(false)
+const queue = ref([])
+const assignmentLoading = ref(false)
+const assignments = ref([])
+
+const statusLabels = {
+  DRAFT: '草稿',
+  PUBLISHED: '已发布',
+  CLOSED: '已关闭'
+}
+
+const statusTypes = {
+  DRAFT: 'info',
+  PUBLISHED: 'success',
+  CLOSED: 'warning'
+}
+
+const triggerLabels = {
+  EXECUTION_ERROR: '执行异常',
+  RISK_HIGH: '风险分偏高',
+  AI_CONFLICT: '结论冲突',
+  MANUAL: '人工发起'
+}
+
+function formatStat(value) {
+  if (value === null || value === undefined) return '--'
+  return value
+}
+
+function formatScore(value) {
+  if (value === null || value === undefined) return '-'
+  return Number(value).toFixed(1)
+}
+
+function formatRisk(value) {
+  if (value === null || value === undefined) return '-'
+  return Number(value).toFixed(3)
+}
+
+async function loadStats() {
+  statsLoading.value = true
+  try {
+    const response = await fetchTeacherStats()
+    stats.value = response.data || null
+  } catch (error) {
+    stats.value = null
+    ElMessage.error(error.message || '加载首页统计失败')
+  } finally {
+    statsLoading.value = false
+  }
+}
+
+async function loadQueue() {
+  queueLoading.value = true
+  try {
+    const response = await fetchReviewQueue({ page: 1, size: 5 })
+    queue.value = response.data?.records || []
+  } catch (error) {
+    queue.value = []
+  } finally {
+    queueLoading.value = false
+  }
+}
+
+async function loadAssignments() {
+  assignmentLoading.value = true
+  try {
+    const response = await fetchAssignments({ page: 1, size: 5 })
+    assignments.value = response.data?.records || []
+  } catch (error) {
+    assignments.value = []
+  } finally {
+    assignmentLoading.value = false
+  }
+}
+
+function goReview(row) {
+  router.push(`/teacher/reviews/${row.submissionId}`)
+}
+
+function goAssignment(row) {
+  router.push(`/teacher/assignments/edit/${row.id}`)
+}
+
+onMounted(() => {
+  loadStats()
+  loadQueue()
+  loadAssignments()
+})
 </script>
 
 <template>
@@ -13,54 +111,100 @@ const user = computed(() => userStore.user || {})
         <p class="eyebrow">TEACHER WORKSPACE</p>
         <h1>教师工作台</h1>
         <p class="subtitle">
-          {{ user.realName || user.username }}，欢迎进入教师端。登录认证与角色权限已生效。
+          {{ user.realName || user.username }}，这里汇总课程、作业、复核与成绩概况。
         </p>
       </div>
-      <el-tag type="success" effect="plain" size="large">JWT 已认证</el-tag>
-    </div>
-
-    <div class="status-grid">
-      <el-card shadow="never" class="status-card">
-        <div class="status-label">当前角色</div>
-        <div class="status-value">{{ user.roleName || '教师' }}</div>
-        <div class="status-note">角色编码 {{ user.roleCode }}</div>
-      </el-card>
-
-      <el-card shadow="never" class="status-card">
-        <div class="status-label">登录账号</div>
-        <div class="status-value">{{ user.username }}</div>
-        <div class="status-note">刷新页面会通过 /auth/me 恢复登录态</div>
-      </el-card>
-
-      <el-card shadow="never" class="status-card">
-        <div class="status-label">当前进度</div>
-        <div class="status-value">步骤 4</div>
-        <div class="status-note">课程与班级管理</div>
-      </el-card>
-    </div>
-
-    <el-card shadow="never" class="next-card">
-      <template #header>
-        <div class="card-header">
-          <strong>后续功能入口</strong>
-          <el-tag effect="plain">按开发计划逐步开放</el-tag>
-        </div>
-      </template>
-      <div class="next-list">
-        <div class="next-item">
-          <span>作业、评分点与测试用例</span>
-          <small>步骤 5</small>
-        </div>
-        <div class="next-item">
-          <span>提交判题与 Docker 判题</span>
-          <small>步骤 6</small>
-        </div>
-        <div class="next-item">
-          <span>AI 评阅、复核与成绩</span>
-          <small>步骤 7 - 8</small>
-        </div>
+      <div class="heading-actions">
+        <el-button type="primary" @click="router.push('/teacher/assignments/edit')">新建作业</el-button>
+        <el-button @click="router.push('/teacher/courses')">课程管理</el-button>
       </div>
-    </el-card>
+    </div>
+
+    <div v-loading="statsLoading" class="stat-grid">
+      <el-card shadow="never" class="stat-card">
+        <div class="stat-label">我的课程</div>
+        <div class="stat-value">{{ formatStat(stats?.courseCount) }}</div>
+        <div class="stat-note">未删除的课程总数</div>
+      </el-card>
+      <el-card shadow="never" class="stat-card">
+        <div class="stat-label">进行中作业</div>
+        <div class="stat-value">{{ formatStat(stats?.activeAssignmentCount) }}</div>
+        <div class="stat-note">状态为已发布的作业</div>
+      </el-card>
+      <el-card shadow="never" class="stat-card stat-card--warning">
+        <div class="stat-label">待复核</div>
+        <div class="stat-value">{{ formatStat(stats?.pendingReviewCount) }}</div>
+        <div class="stat-note">高风险、执行异常或 AI 冲突</div>
+      </el-card>
+      <el-card shadow="never" class="stat-card stat-card--success">
+        <div class="stat-label">平均分</div>
+        <div class="stat-value">{{ stats ? formatScore(stats.averageScore) : '--' }}</div>
+        <div class="stat-note">已发布成绩的平均分</div>
+      </el-card>
+    </div>
+
+    <div class="content-grid">
+      <el-card shadow="never" class="content-card">
+        <template #header>
+          <div class="card-header">
+            <div>
+              <strong>待复核提交</strong>
+              <small>最近 5 条</small>
+            </div>
+            <el-button link type="primary" @click="router.push('/teacher/reviews')">查看全部</el-button>
+          </div>
+        </template>
+        <el-table
+          v-loading="queueLoading"
+          :data="queue"
+          size="small"
+          empty-text="暂无待复核提交"
+          @row-click="goReview"
+        >
+          <el-table-column prop="studentName" label="学生" width="90" />
+          <el-table-column prop="assignmentTitle" label="作业" min-width="150" show-overflow-tooltip />
+          <el-table-column label="风险分" width="90" align="center">
+            <template #default="{ row }">{{ formatRisk(row.riskScore) }}</template>
+          </el-table-column>
+          <el-table-column label="触发原因" width="110">
+            <template #default="{ row }">
+              <el-tag size="small" type="warning" effect="plain">
+                {{ triggerLabels[row.triggerReason] || row.triggerReason }}
+              </el-tag>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-card>
+
+      <el-card shadow="never" class="content-card">
+        <template #header>
+          <div class="card-header">
+            <div>
+              <strong>最近作业</strong>
+              <small>最近 5 条</small>
+            </div>
+            <el-button link type="primary" @click="router.push('/teacher/assignments')">查看全部</el-button>
+          </div>
+        </template>
+        <el-table
+          v-loading="assignmentLoading"
+          :data="assignments"
+          size="small"
+          empty-text="暂无作业"
+          @row-click="goAssignment"
+        >
+          <el-table-column prop="title" label="作业标题" min-width="170" show-overflow-tooltip />
+          <el-table-column prop="clazzName" label="班级" width="120" show-overflow-tooltip />
+          <el-table-column label="状态" width="90">
+            <template #default="{ row }">
+              <el-tag size="small" :type="statusTypes[row.status] || 'info'" effect="light">
+                {{ statusLabels[row.status] || row.status }}
+              </el-tag>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-card>
+    </div>
   </section>
 </template>
 
@@ -81,6 +225,11 @@ const user = computed(() => userStore.user || {})
   margin-bottom: 24px;
 }
 
+.heading-actions {
+  display: flex;
+  gap: 10px;
+}
+
 h1 {
   margin: 0;
   color: #0f172a;
@@ -94,38 +243,53 @@ h1 {
   font-size: 14px;
 }
 
-.status-grid {
+.stat-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
 
-.status-card {
+.stat-card {
   border-color: #e2e8f0;
   border-radius: 16px;
 }
 
-.status-label {
+.stat-card--warning {
+  border-color: #fde3c1;
+}
+
+.stat-card--success {
+  border-color: #ccecdf;
+}
+
+.stat-label {
   color: #94a3b8;
   font-size: 12px;
 }
 
-.status-value {
+.stat-value {
   margin-top: 10px;
   color: #0f172a;
-  font-size: 23px;
+  font-size: 30px;
   font-weight: 800;
+  letter-spacing: -0.03em;
 }
 
-.status-note {
+.stat-note {
   margin-top: 8px;
   color: #94a3b8;
   font-size: 11px;
   line-height: 1.5;
 }
 
-.next-card {
+.content-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
   margin-top: 20px;
+}
+
+.content-card {
   border-color: #e2e8f0;
   border-radius: 16px;
 }
@@ -137,28 +301,19 @@ h1 {
   gap: 14px;
 }
 
-.next-list {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.next-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px;
-  border: 1px dashed #dbe5f2;
-  border-radius: 12px;
-  background: #f8fbff;
-  color: #334155;
-  font-size: 13px;
-}
-
-.next-item small {
+.card-header small {
+  margin-left: 8px;
   color: #94a3b8;
-  white-space: nowrap;
+}
+
+:deep(.el-table__row) {
+  cursor: pointer;
+}
+
+@media (max-width: 1100px) {
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 900px) {
@@ -167,10 +322,9 @@ h1 {
     flex-direction: column;
   }
 
-  .status-grid,
-  .next-list {
+  .stat-grid,
+  .content-grid {
     grid-template-columns: 1fr;
   }
 }
 </style>
-
