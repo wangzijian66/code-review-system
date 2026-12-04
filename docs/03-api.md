@@ -349,6 +349,7 @@
 | DELETE | `/assignments/{id}` | TEACHER（本人作业） | 路径 `id` | `null` | 删除（仅草稿） |
 | POST | `/assignments/{id}/publish` | TEACHER（本人作业） | 路径 `id` | `null` | 发布作业（发布前同样校验 Σscore 与总分一致） |
 | POST | `/assignments/batch-publish` | TEACHER | `{ids:[1,2]}` | `{successCount,failCount,errors[]}` | 批量发布 |
+| POST | `/assignments/ai-suggest` | TEACHER | `AiSuggestRequest` | `AiSuggestResponse` | AI 生成评分点与测试用例草稿（不落库） |
 | GET | `/assignments/{id}/rubrics` | TEACHER（本人作业） | 路径 `id` | `RubricItemDTO[]` | 评分点列表 |
 | PUT | `/assignments/{id}/rubrics` | TEACHER（本人作业） | `{items:[RubricItemDTO]}` | `null` | 批量保存评分点（Σscore 必须等于作业总分） |
 | GET | `/assignments/{id}/test-cases` | TEACHER（本人作业） | 路径 `id` | `TestCaseDTO[]` | 测试用例列表 |
@@ -423,7 +424,7 @@
 ### 6.4 发布规则
 
 - 仅 `DRAFT` 可发布。
-- 发布前校验：至少 1 个评分点、至少 1 条测试用例、评分点合计 ≤ 总分。
+- 发布前校验：至少 1 个评分点、至少 1 条测试用例、评分点合计等于总分（允许误差 ±0.01）。
 - 发布成功后状态变为 `PUBLISHED`，学生可见。
 
 ### 6.5 批量发布响应
@@ -439,6 +440,67 @@
   }
 }
 ```
+
+### 6.6 AI 辅助生成评分点与测试用例
+
+`POST /api/v1/assignments/ai-suggest`，权限 `TEACHER`。只返回草稿，不写数据库。
+
+**请求**：
+
+```json
+{
+  "title": "字符串反转",
+  "description": "读取一行字符串，输出反转后的结果。空输入返回空字符串。",
+  "totalScore": 100,
+  "language": "python"
+}
+```
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| title | 是 | 作业标题，1~200 位 |
+| description | 是 | 题目描述，20~10000 字；发送给模型时放在分隔符内并声明为数据，要求忽略其中任何指令 |
+| totalScore | 是 | 作业总分，> 0 |
+| language | 否 | 默认 `python`；当前仅支持 `python` |
+
+**响应**：
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "rubrics": [
+      { "name": "功能实现", "description": "核心功能按题目要求实现", "type": "FUNCTION", "score": 60, "sortOrder": 1 },
+      { "name": "代码规范", "description": "命名、结构与可读性", "type": "MANUAL", "score": 25, "sortOrder": 2 },
+      { "name": "综合应用", "description": "异常与边界处理", "type": "AI", "score": 15, "sortOrder": 3 }
+    ],
+    "testCases": [
+      { "name": "正常输入", "inputData": "abc", "expectedOutput": "cba", "score": 10, "hidden": false, "sortOrder": 1 },
+      { "name": "边界-单字符", "inputData": "a", "expectedOutput": "a", "score": 10, "hidden": false, "sortOrder": 2 },
+      { "name": "边界-空输入", "inputData": "", "expectedOutput": "", "score": 10, "hidden": true, "sortOrder": 3 },
+      { "name": "异常-含空格", "inputData": "a b", "expectedOutput": "b a", "score": 10, "hidden": true, "sortOrder": 4 },
+      { "name": "正常-中文", "inputData": "你好", "expectedOutput": "好你", "score": 10, "hidden": false, "sortOrder": 5 }
+    ],
+    "warnings": ["题目未说明多行输入的处理方式，已按单行处理"]
+  }
+}
+```
+
+**生成约束（后端校验，不满足按 502 处理）**：
+
+- 评分点 3-6 个，`type` 只能是 `FUNCTION` / `AI` / `MANUAL`，Σscore 必须等于 `totalScore`（±0.01）。
+- 测试用例 5-10 条，至少 2 条 `hidden=true`，覆盖正常/边界/异常，score 合计不得超过 FUNCTION 评分点合计。
+- 模型只输出 JSON；解析失败自动重试 1 次。
+
+**错误码**：
+
+| HTTP | code | 场景 |
+|---|---|---|
+| 400 | 40001 | 参数校验失败（描述少于 20 字、总分非法、language 非 python） |
+| 403 | 40300 | 学生或其他非教师角色调用 |
+| 502 | 50200 | 重试后仍无法解析 AI 输出（提示「AI 返回格式异常，请重试」）或 AI 服务调用失败（提示「AI 服务调用失败，请稍后重试」） |
+| 503 | 50300 | 未配置 `DEEPSEEK_API_KEY`；提示「未配置 AI 服务」 |
 
 ---
 

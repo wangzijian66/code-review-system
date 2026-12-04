@@ -290,6 +290,13 @@ meta: {
    - 实时显示功能分合计
    - 校验：功能分合计不得超过作业总分；至少 1 条用例
 
+4. **AI 辅助生成（v1.1 T5）**
+   - 页面顶部按钮「AI 辅助生成」；题目描述少于 20 字或未填写有效总分时禁用并提示原因
+   - 弹窗流程：生成中 → 预览 → 二次确认 → 应用到表单
+   - 预览内容：评分点表（勾选、名称、类型、分值、说明可编辑）与测试用例表（勾选、名称、输入、期望输出、分值、隐藏可编辑），并展示 AI 的假设/提示 warnings
+   - 应用校验：勾选评分点合计必须等于作业总分；勾选测试用例合计不得超过 FUNCTION 评分点合计；至少勾选 1 个评分点和 1 条用例
+   - 「应用到表单」二次确认后覆盖当前未保存的评分点/测试用例，只填充表单，不自动保存；直接关闭弹窗不产生任何数据变化
+
 **底部操作**：
 
 - 保存（保存基本信息 + 评分点 + 测试用例）
@@ -302,6 +309,7 @@ meta: {
 - `PUT /assignments/{id}/rubrics`
 - `PUT /assignments/{id}/test-cases`
 - `POST /assignments/{id}/publish`
+- `POST /assignments/ai-suggest`（AI 生成草稿，不落库；未配置 Key 返回 503，AI 输出格式异常返回 502）
 - `GET /assignments/{id}`（编辑回显）
 - `GET /assignments/{id}/rubrics`
 - `GET /assignments/{id}/test-cases`

@@ -1,6 +1,8 @@
 package com.wzj.pythonreview.controller;
 
 import com.wzj.pythonreview.common.Result;
+import com.wzj.pythonreview.dto.AiSuggestRequest;
+import com.wzj.pythonreview.dto.AiSuggestResponse;
 import com.wzj.pythonreview.dto.AssignmentDetailVO;
 import com.wzj.pythonreview.dto.AssignmentSaveRequest;
 import com.wzj.pythonreview.dto.AssignmentVO;
@@ -12,6 +14,7 @@ import com.wzj.pythonreview.dto.RubricItemSaveRequest;
 import com.wzj.pythonreview.dto.TestCaseDTO;
 import com.wzj.pythonreview.dto.TestCaseSaveRequest;
 import com.wzj.pythonreview.security.LoginUser;
+import com.wzj.pythonreview.service.AiAssignmentSuggester;
 import com.wzj.pythonreview.service.AssignmentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +37,7 @@ import java.util.List;
 public class AssignmentController {
 
     private final AssignmentService assignmentService;
+    private final AiAssignmentSuggester aiAssignmentSuggester;
 
     @GetMapping
     public Result<PageResult<AssignmentVO>> pageAssignments(
@@ -87,6 +91,11 @@ public class AssignmentController {
         return Result.success(assignmentService.batchPublish(
                 loginUser.getUser().getId(), request.ids()
         ));
+    }
+
+    @PostMapping("/ai-suggest")
+    public Result<AiSuggestResponse> suggestRubrics(@Valid @RequestBody AiSuggestRequest request) {
+        return Result.success(aiAssignmentSuggester.suggest(request));
     }
 
     @GetMapping("/{id}/rubrics")

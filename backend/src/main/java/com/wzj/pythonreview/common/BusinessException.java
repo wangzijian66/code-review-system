@@ -27,4 +27,12 @@ public class BusinessException extends RuntimeException {
     public static BusinessException badRequest(String message) {
         return new BusinessException(HttpStatus.BAD_REQUEST, ResultCode.PARAM_ERROR.getCode(), message);
     }
+
+    public static BusinessException badGateway(String message) {
+        return new BusinessException(HttpStatus.BAD_GATEWAY, ResultCode.AI_OUTPUT_INVALID.getCode(), message);
+    }
+
+    public static BusinessException serviceUnavailable(String message) {
+        return new BusinessException(HttpStatus.SERVICE_UNAVAILABLE, ResultCode.AI_UNAVAILABLE.getCode(), message);
+    }
 }

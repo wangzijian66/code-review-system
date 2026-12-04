@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import AiAssignmentSuggester from '@/components/AiAssignmentSuggester.vue'
 import {
   createAssignment,
   fetchAssignment,
@@ -27,6 +28,7 @@ const loaded = ref(false)
 const dirty = ref(false)
 const allowLeave = ref(false)
 const formRef = ref()
+const aiVisible = ref(false)
 
 const courses = ref([])
 const classes = ref([])
@@ -52,6 +54,9 @@ const testCaseSum = computed(() => roundScore(
 ))
 const rubricDiff = computed(() => roundScore(Number(form.totalScore || 0) - rubricSum.value))
 const rubricMatched = computed(() => Math.abs(rubricDiff.value) <= 0.01)
+const aiAvailable = computed(() => (
+  (form.description?.trim().length || 0) >= 20 && Number(form.totalScore) > 0
+))
 
 const typeOptions = [
   { value: 'FUNCTION', label: 'FUNCTION · 功能实现' },
@@ -501,6 +506,16 @@ async function handleSave(publish) {
   }
 }
 
+function handleAiApply(payload) {
+  rubrics.value = payload.rubrics.map((item) => createRubric(item))
+  testCases.value = payload.testCases.map((item) => createTestCase(item))
+  reindexRubrics()
+  reindexTestCases()
+  activeTab.value = 'rubrics'
+  dirty.value = true
+  ElMessage.success('AI 建议已应用到表单，确认无误后请手动保存')
+}
+
 function goBack() {
   router.push('/teacher/assignments')
 }
@@ -549,7 +564,20 @@ onBeforeUnmount(() => {
           先保存基本信息，再配置评分点与测试用例，最后发布给目标班级。
         </p>
       </div>
-      <el-button @click="goBack">返回列表</el-button>
+      <div class="heading-actions">
+        <el-tooltip
+          :disabled="aiAvailable"
+          content="请先填写至少 20 字的题目描述和有效的作业总分"
+          placement="bottom"
+        >
+          <span>
+            <el-button type="primary" plain :disabled="!aiAvailable" @click="aiVisible = true">
+              AI 辅助生成
+            </el-button>
+          </span>
+        </el-tooltip>
+        <el-button @click="goBack">返回列表</el-button>
+      </div>
     </div>
 
     <el-card shadow="never" class="form-card">
@@ -790,6 +818,15 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </el-card>
+
+    <AiAssignmentSuggester
+      v-model="aiVisible"
+      :title="form.title"
+      :description="form.description"
+      :total-score="Number(form.totalScore)"
+      language="python"
+      @apply="handleAiApply"
+    />
   </section>
 </template>
 
@@ -808,6 +845,11 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 20px;
   margin-bottom: 22px;
+}
+
+.heading-actions {
+  display: flex;
+  gap: 8px;
 }
 
 h1 {

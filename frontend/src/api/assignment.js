@@ -44,6 +44,10 @@ export function saveTestCases(id, items) {
   return request.put(`/assignments/${id}/test-cases`, { items })
 }
 
+export function aiSuggestAssignment(payload) {
+  return request.post('/assignments/ai-suggest', payload, { timeout: 90000 })
+}
+
 export function fetchStudentAssignments(params) {
   return request.get('/student/assignments', { params })
 }
